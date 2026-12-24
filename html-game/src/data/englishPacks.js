@@ -1,0 +1,708 @@
+import { EXTRA_SPECTRUM_PAIRS, EXTRA_TABOO_WORDS } from './expandedPacks';
+
+export const DIFFICULTIES = [
+  { id: 'easy', label: 'Easy', tag: 'A1–A2', desc: 'Everyday English words' },
+  { id: 'medium', label: 'Medium', tag: 'B1–B2', desc: 'Richer vocabulary & nuance' },
+  { id: 'hard', label: 'Hard', tag: 'C1', desc: 'Expressive & subtle words' },
+];
+
+export const GAMES_CATALOG = [
+  {
+    id: 'spectrum',
+    title: 'Taste Scale',
+    badge: 'Featured · 2–8P',
+    minPlayers: 2,
+    maxPlayers: 8,
+    players: '2–8 Players',
+    time: '5–8 min',
+    ready: true,
+    featured: true,
+    summary:
+      'Pick your own scale, share text, a photo, or a song with a secret 1–50 rating, and guess each other’s number in 3 tries.',
+  },
+  {
+    id: 'exploding-cats',
+    title: 'Exploding Cats',
+    badge: '2–8P Chaos',
+    minPlayers: 2,
+    maxPlayers: 8,
+    players: '2–8 Players',
+    time: '6–10 min',
+    ready: true,
+    summary:
+      'Draw cards, play Skip, Attack, Reverse & See the Future, steal pairs, and pray you hold a Defuse when an Exploding Cat strikes!',
+  },
+  {
+    id: 'cafe-escape',
+    title: 'Escape Rooms',
+    badge: 'NEW · 2P · 3 Maps',
+    minPlayers: 2,
+    maxPlayers: 2,
+    players: '2 Players',
+    time: '5–10 min',
+    ready: true,
+    summary:
+      'Choose from 3 visual co-op chapters (Café, Clockmaker’s Workshop & Museum Heist)! Inspect clues, pass items through the wall, and escape together.',
+  },
+  {
+    id: 'liars-tavern',
+    title: 'Liar’s Café',
+    badge: '2–4P Bluff',
+    minPlayers: 2,
+    maxPlayers: 4,
+    players: '2–4 Players',
+    time: '5 min',
+    ready: true,
+    summary: 'Play Kings, Queens, Aces & Wild Jokers face-down, call LIAR!, and brave the 6 mystery cups.',
+  },
+  {
+    id: 'bluff-cards',
+    title: 'Minimal Bluff Cards',
+    badge: '2–4P Cards',
+    minPlayers: 2,
+    maxPlayers: 4,
+    players: '2–4 Players',
+    time: '5 min',
+    ready: true,
+    summary: 'A 16-card royal court mind game — hold 1, draw 1, play 1.',
+  },
+  {
+    id: 'taboo',
+    title: 'Secret Word',
+    badge: '2–8P Word Clue',
+    minPlayers: 2,
+    maxPlayers: 8,
+    players: '2–8 Players',
+    time: '5 min',
+    ready: true,
+    summary: 'Describe a secret English word without using 3 forbidden words.',
+  },
+  {
+    id: 'word-duel',
+    title: '5-Letter Word Duel',
+    badge: '2P Live Race',
+    minPlayers: 2,
+    maxPlayers: 2,
+    players: '2 Players',
+    time: '5 min',
+    ready: true,
+    summary: 'Race live side-by-side to crack each other’s 5-letter English word.',
+  },
+  {
+    id: 'guess-who',
+    title: 'Text Guess Who',
+    badge: '2P Questions',
+    minPlayers: 2,
+    maxPlayers: 2,
+    players: '2 Players',
+    time: '6 min',
+    ready: true,
+    summary: 'Play themed boards, All-Themes Mix, or Free “Who Am I?” with custom words & photos.',
+  },
+  {
+    id: 'word-grid',
+    title: 'Word Grid',
+    badge: '2P Co-op · 4P 2v2',
+    minPlayers: 2,
+    maxPlayers: 4,
+    allowedCounts: [2, 4],
+    players: '2 or 4 Players',
+    time: '8–10 min',
+    ready: true,
+    summary: '5×5 Word Grid — play 2P Co-op Duet or 4P 2v2 Codenames Team Battle with 1-word English clues.',
+  },
+];
+
+export const SPECTRUM_PAIRS = {
+  easy: [
+    {
+      id: 'sp-e1',
+      left: { word: 'Cold', def: 'Having a low temperature.', example: 'The winter wind felt very cold.' },
+      right: { word: 'Hot', def: 'Having a high temperature.', example: 'Be careful, the soup is still hot.' },
+    },
+    {
+      id: 'sp-e2',
+      left: { word: 'Cheap', def: 'Costing very little money.', example: 'We found a cheap cafe near the station.' },
+      right: { word: 'Expensive', def: 'Costing a lot of money.', example: 'That handmade watch is too expensive.' },
+    },
+    {
+      id: 'sp-e3',
+      left: { word: 'Quiet', def: 'Making little or no noise.', example: 'The library is always quiet in the morning.' },
+      right: { word: 'Loud', def: 'Making a lot of noise.', example: 'The music at the party was very loud.' },
+    },
+    {
+      id: 'sp-e4',
+      left: { word: 'Boring', def: 'Not interesting or exciting.', example: 'Waiting in a long line can be boring.' },
+      right: { word: 'Exciting', def: 'Making you feel happy and full of energy.', example: 'Our first trip abroad was so exciting.' },
+    },
+    {
+      id: 'sp-e5',
+      left: { word: 'Dangerous', def: 'Able to cause harm or injury.', example: 'Driving on icy roads is dangerous.' },
+      right: { word: 'Safe', def: 'Protected from danger or harm.', example: 'Keep your passport in a safe pocket.' },
+    },
+    {
+      id: 'sp-e6',
+      left: { word: 'Easy', def: 'Not needing much effort to do.', example: 'This recipe is quick and easy to cook.' },
+      right: { word: 'Difficult', def: 'Hard to do or understand.', example: 'Learning to play violin is difficult at first.' },
+    },
+    {
+      id: 'sp-e7',
+      left: { word: 'Slow', def: 'Moving or happening at a low speed.', example: 'The old train was slow but scenic.' },
+      right: { word: 'Fast', def: 'Moving or happening quickly.', example: 'She is a very fast runner.' },
+    },
+    {
+      id: 'sp-e8',
+      left: { word: 'Tiny', def: 'Extremely small in size.', example: 'A tiny bird landed on the window.' },
+      right: { word: 'Huge', def: 'Extremely large in size.', example: 'They built a huge library downtown.' },
+    },
+    {
+      id: 'sp-e9',
+      left: { word: 'Unhealthy', def: 'Not good for your health.', example: 'Skipping sleep every night is unhealthy.' },
+      right: { word: 'Healthy', def: 'Good for your body and mind.', example: 'Fresh fruit is a healthy snack.' },
+    },
+    {
+      id: 'sp-e10',
+      left: { word: 'Sweet', def: 'Tasting like sugar or honey.', example: 'These ripe strawberries are super sweet.' },
+      right: { word: 'Sour', def: 'Having a sharp, acidic taste like lemon.', example: 'The green apple was crisp and sour.' },
+    },
+    {
+      id: 'sp-e11',
+      left: { word: 'Soft', def: 'Smooth and gentle to touch; easy to press.', example: 'The kitten has very soft fur.' },
+      right: { word: 'Hard', def: 'Firm and solid; not easily bent.', example: 'The wooden bench felt hard after an hour.' },
+    },
+    {
+      id: 'sp-e12',
+      left: { word: 'Rude', def: 'Not polite; showing a lack of respect.', example: 'Interrupting someone mid-sentence feels rude.' },
+      right: { word: 'Polite', def: 'Showing good manners and respect.', example: 'It is polite to say thank you.' },
+    },
+  ],
+  medium: [
+    {
+      id: 'sp-m1',
+      left: { word: 'Ordinary', def: 'Normal, common, and not special.', example: 'It looked like an ordinary Tuesday morning.' },
+      right: { word: 'Extraordinary', def: 'Very unusual, impressive, or remarkable.', example: 'She showed extraordinary patience under pressure.' },
+    },
+    {
+      id: 'sp-m2',
+      left: { word: 'Temporary', def: 'Lasting for only a short time.', example: 'The road closure is only temporary.' },
+      right: { word: 'Permanent', def: 'Lasting forever or for a very long time.', example: 'They made a permanent move to the coast.' },
+    },
+    {
+      id: 'sp-m3',
+      left: { word: 'Casual', def: 'Relaxed and informal in style or tone.', example: 'Friday is a casual dress day at work.' },
+      right: { word: 'Formal', def: 'Official, serious, or following strict rules.', example: 'He wore a suit to the formal dinner.' },
+    },
+    {
+      id: 'sp-m4',
+      left: { word: 'Predictable', def: 'Easy to guess what will happen next.', example: 'The movie ending was a bit predictable.' },
+      right: { word: 'Surprising', def: 'Unexpected and causing wonder or shock.', example: 'Her calm answer was genuinely surprising.' },
+    },
+    {
+      id: 'sp-m5',
+      left: { word: 'Fragile', def: 'Easily broken or damaged.', example: 'Pack the fragile glass bowls carefully.' },
+      right: { word: 'Durable', def: 'Strong enough to last a long time without breaking.', example: 'A durable backpack lasts for years of travel.' },
+    },
+    {
+      id: 'sp-m6',
+      left: { word: 'Optional', def: 'Something you can choose, not required.', example: 'Adding extra chili sauce is completely optional.' },
+      right: { word: 'Essential', def: 'Completely necessary and very important.', example: 'Clean water is essential for life.' },
+    },
+    {
+      id: 'sp-m7',
+      left: { word: 'Modest', def: 'Simple and not showing off.', example: 'Despite winning, he remained humble and modest.' },
+      right: { word: 'Luxurious', def: 'Very comfortable, rich, and expensive.', example: 'They stayed in a luxurious mountain lodge.' },
+    },
+    {
+      id: 'sp-m8',
+      left: { word: 'Cautious', def: 'Careful to avoid danger or mistakes.', example: 'Be cautious when clicking unknown links.' },
+      right: { word: 'Reckless', def: 'Acting without thinking about the risks.', example: 'Spending your whole savings overnight is reckless.' },
+    },
+    {
+      id: 'sp-m9',
+      left: { word: 'Cluttered', def: 'Filled with too many messy things.', example: 'I cleared my cluttered desk before studying.' },
+      right: { word: 'Minimalist', def: 'Using only the simplest, fewest elements.', example: 'Her room has a calm, minimalist look.' },
+    },
+    {
+      id: 'sp-m10',
+      left: { word: 'Forgettable', def: 'Easy to forget; not very memorable.', example: 'The snack was fine, just a little forgettable.' },
+      right: { word: 'Unforgettable', def: 'So good or strong that you always remember it.', example: 'Watching the sunrise from the peak was unforgettable.' },
+    },
+    {
+      id: 'sp-m11',
+      left: { word: 'Overrated', def: 'Praised more than it really deserves.', example: 'Some people think that viral cafe is overrated.' },
+      right: { word: 'Underrated', def: 'Better or more valuable than people realize.', example: 'A good afternoon nap is seriously underrated.' },
+    },
+    {
+      id: 'sp-m12',
+      left: { word: 'Awkward', def: 'Uncomfortable or slightly embarrassing.', example: 'There was an awkward silence in the elevator.' },
+      right: { word: 'Effortless', def: 'Done smoothly without seeming to try hard.', example: 'Her piano playing looked completely effortless.' },
+    },
+  ],
+  hard: [
+    {
+      id: 'sp-h1',
+      left: { word: 'Ephemeral', def: 'Lasting for only a very brief moment.', example: 'Cherry blossoms are loved for their ephemeral beauty.' },
+      right: { word: 'Timeless', def: 'Not affected by the passage of time or trends.', example: 'A well-told fable feels timeless.' },
+    },
+    {
+      id: 'sp-h2',
+      left: { word: 'Mundane', def: 'Everyday, dull, and lacking excitement.', example: 'Even mundane chores feel nicer with good music.' },
+      right: { word: 'Sublime', def: 'So grand or beautiful that it inspires awe.', example: 'The view over the misty canyon was sublime.' },
+    },
+    {
+      id: 'sp-h3',
+      left: { word: 'Spontaneous', def: 'Happening naturally without prior planning.', example: 'We took a spontaneous evening walk by the river.' },
+      right: { word: 'Meticulous', def: 'Showing extreme care for every small detail.', example: 'The watchmaker was meticulous with every gear.' },
+    },
+    {
+      id: 'sp-h4',
+      left: { word: 'Trivial', def: 'Of very little importance or value.', example: 'Let us not argue over trivial details.' },
+      right: { word: 'Monumental', def: 'Huge in importance, size, or impact.', example: 'Reaching the moon was a monumental achievement.' },
+    },
+    {
+      id: 'sp-h5',
+      left: { word: 'Skeptical', def: 'Doubting whether something is true or reliable.', example: 'She was skeptical of the get-rich-quick promise.' },
+      right: { word: 'Gullible', def: 'Too easily tricked or persuaded to believe anything.', example: 'He was gullible enough to fall for the April Fools joke.' },
+    },
+    {
+      id: 'sp-h6',
+      left: { word: 'Ambiguous', def: 'Open to more than one meaning; unclear.', example: 'The short text message felt strangely ambiguous.' },
+      right: { word: 'Unmistakable', def: 'Completely clear and impossible to confuse.', example: 'The smell of fresh bread was unmistakable.' },
+    },
+    {
+      id: 'sp-h7',
+      left: { word: 'Frugal', def: 'Careful about spending money wisely.', example: 'Living a frugal year helped them save for a trip.' },
+      right: { word: 'Extravagant', def: 'Spending far more than necessary; lavish.', example: 'The wedding banquet was dazzling and extravagant.' },
+    },
+    {
+      id: 'sp-h8',
+      left: { word: 'Aloof', def: 'Distant and not friendly or emotionally involved.', example: 'The cat stayed aloof on top of the bookshelf.' },
+      right: { word: 'Affectionate', def: 'Warmly showing fondness and care.', example: 'The puppy was playful and affectionate.' },
+    },
+    {
+      id: 'sp-h9',
+      left: { word: 'Obsolete', def: 'No longer used because something newer replaced it.', example: 'Floppy disks quickly became obsolete.' },
+      right: { word: 'Cutting-edge', def: 'At the newest, most advanced stage of development.', example: 'The lab builds cutting-edge solar panels.' },
+    },
+    {
+      id: 'sp-h10',
+      left: { word: 'Forgivable', def: 'Small enough to excuse or overlook.', example: 'Forgetting a name once is completely forgivable.' },
+      right: { word: 'Unforgivable', def: 'Too serious or hurtful to excuse easily.', example: 'Betraying a close friend’s secret feels unforgivable.' },
+    },
+    {
+      id: 'sp-h11',
+      left: { word: 'Pragmatic', def: 'Focused on practical, realistic results.', example: 'They took a pragmatic approach to the tight budget.' },
+      right: { word: 'Idealistic', def: 'Guided by noble dreams rather than practical limits.', example: 'Her idealistic vision inspired the whole town.' },
+    },
+    {
+      id: 'sp-h12',
+      left: { word: 'Serene', def: 'Calm, peaceful, and untroubled.', example: 'The lake looked serene at dawn.' },
+      right: { word: 'Chaotic', def: 'Completely disordered and full of confusion.', example: 'The airport grew chaotic during the snowstorm.' },
+    },
+  ],
+};
+
+export const TABOO_WORDS = {
+  easy: [
+    {
+      id: 'tb-e1',
+      word: 'Umbrella',
+      category: 'Everyday',
+      forbidden: ['rain', 'wet', 'open'],
+      def: 'A folding cloth cover on a stick that protects you from rain or sun.',
+      example: 'Take an umbrella — dark clouds are gathering.',
+    },
+    {
+      id: 'tb-e2',
+      word: 'Breakfast',
+      category: 'Food',
+      forbidden: ['morning', 'eat', 'food'],
+      def: 'The first meal of the day after waking up.',
+      example: 'I usually have toast and tea for breakfast.',
+    },
+    {
+      id: 'tb-e3',
+      word: 'Library',
+      category: 'Places',
+      forbidden: ['books', 'read', 'quiet'],
+      def: 'A building or room where people borrow or study collections of books.',
+      example: 'She spent the afternoon studying at the city library.',
+    },
+    {
+      id: 'tb-e4',
+      word: 'Pillow',
+      category: 'Home',
+      forbidden: ['bed', 'sleep', 'head'],
+      def: 'A soft cushion you rest your head on while lying down.',
+      example: 'He fluffed his pillow before turning off the lamp.',
+    },
+    {
+      id: 'tb-e5',
+      word: 'Bicycle',
+      category: 'Travel',
+      forbidden: ['wheels', 'ride', 'pedal'],
+      def: 'A two-wheeled vehicle powered by pushing pedals with your feet.',
+      example: 'Cycling to work by bicycle saves time and energy.',
+    },
+    {
+      id: 'tb-e6',
+      word: 'Mirror',
+      category: 'Home',
+      forbidden: ['glass', 'face', 'look'],
+      def: 'A smooth surface that reflects a clear image of what is in front of it.',
+      example: 'She checked her collar in the hallway mirror.',
+    },
+    {
+      id: 'tb-e7',
+      word: 'Kitchen',
+      category: 'Home',
+      forbidden: ['cook', 'food', 'room'],
+      def: 'The part of a home where meals are prepared.',
+      example: 'The smell of roasted garlic filled the kitchen.',
+    },
+    {
+      id: 'tb-e8',
+      word: 'Bridge',
+      category: 'Places',
+      forbidden: ['river', 'water', 'cross'],
+      def: 'A structure built to carry people or vehicles over a gap or obstacle.',
+      example: 'We walked across the stone bridge at sunset.',
+    },
+    {
+      id: 'tb-e9',
+      word: 'Camera',
+      category: 'Everyday',
+      forbidden: ['photo', 'picture', 'click'],
+      def: 'A device used to capture images or video.',
+      example: 'He packed an extra battery for his camera.',
+    },
+    {
+      id: 'tb-e10',
+      word: 'Desert',
+      category: 'Nature',
+      forbidden: ['sand', 'hot', 'dry'],
+      def: 'A vast region with very little rainfall and sparse plants.',
+      example: 'At night, the desert air becomes surprisingly cool.',
+    },
+    {
+      id: 'tb-e11',
+      word: 'Calendar',
+      category: 'Everyday',
+      forbidden: ['date', 'month', 'year'],
+      def: 'A chart showing days and weeks to organize time and events.',
+      example: 'Mark the concert on your wall calendar.',
+    },
+    {
+      id: 'tb-e12',
+      word: 'Suitcase',
+      category: 'Travel',
+      forbidden: ['bag', 'trip', 'clothes'],
+      def: 'A rectangular case with a handle used for carrying belongings on journeys.',
+      example: 'She zipped up her suitcase the night before the flight.',
+    },
+    {
+      id: 'tb-e13',
+      word: 'Rainbow',
+      category: 'Nature',
+      forbidden: ['colors', 'sky', 'rain'],
+      def: 'A curved band of light that appears in the air when sunlight hits droplets.',
+      example: 'A bright rainbow stretched over the hills after the shower.',
+    },
+    {
+      id: 'tb-e14',
+      word: 'Bakery',
+      category: 'Food',
+      forbidden: ['bread', 'cake', 'shop'],
+      def: 'A place where pastries, loaves, and sweet treats are made and sold.',
+      example: 'The corner bakery opens at six every morning.',
+    },
+    {
+      id: 'tb-e15',
+      word: 'Shadow',
+      category: 'Nature',
+      forbidden: ['dark', 'sun', 'light'],
+      def: 'A dim shape cast on a surface when an object blocks brightness.',
+      example: 'The tall pine cast a long shadow across the grass.',
+    },
+  ],
+  medium: [
+    {
+      id: 'tb-m1',
+      word: 'Passport',
+      category: 'Travel',
+      forbidden: ['travel', 'country', 'airport'],
+      def: 'An official booklet proving your identity and nationality across borders.',
+      example: 'Check that your passport is valid before booking flights.',
+    },
+    {
+      id: 'tb-m2',
+      word: 'Compass',
+      category: 'Travel',
+      forbidden: ['north', 'direction', 'map'],
+      def: 'A pocket instrument with a magnetic needle used to find your way.',
+      example: 'Hikers carry a compass when trails are poorly marked.',
+    },
+    {
+      id: 'tb-m3',
+      word: 'Shortcut',
+      category: 'Everyday',
+      forbidden: ['fast', 'way', 'short'],
+      def: 'An alternate route or method that saves time or effort.',
+      example: 'Walking through the park is a pleasant shortcut home.',
+    },
+    {
+      id: 'tb-m4',
+      word: 'Souvenir',
+      category: 'Travel',
+      forbidden: ['gift', 'trip', 'remember'],
+      def: 'A small object kept as a memory of a place you visited.',
+      example: 'He brought back a ceramic mug as a souvenir.',
+    },
+    {
+      id: 'tb-m5',
+      word: 'Receipt',
+      category: 'Everyday',
+      forbidden: ['buy', 'paper', 'money'],
+      def: 'A printed or digital record confirming you paid for something.',
+      example: 'Keep the receipt in case you need to return the jacket.',
+    },
+    {
+      id: 'tb-m6',
+      word: 'Deadline',
+      category: 'Work',
+      forbidden: ['time', 'late', 'finish'],
+      def: 'The final moment by which a task must be completed.',
+      example: 'The team submitted the design two hours before the deadline.',
+    },
+    {
+      id: 'tb-m7',
+      word: 'Whisper',
+      category: 'Communication',
+      forbidden: ['quiet', 'talk', 'voice'],
+      def: 'To speak very softly using breath so only someone nearby can hear.',
+      example: 'She leaned over to whisper the answer in his ear.',
+    },
+    {
+      id: 'tb-m8',
+      word: 'Lighthouse',
+      category: 'Places',
+      forbidden: ['sea', 'light', 'ship'],
+      def: 'A tall coastal tower that warns sailors away from rocky shores.',
+      example: 'The old white lighthouse guided vessels through the fog.',
+    },
+    {
+      id: 'tb-m9',
+      word: 'Routine',
+      category: 'Lifestyle',
+      forbidden: ['daily', 'habit', 'same'],
+      def: 'A regular sequence of actions you follow often.',
+      example: 'Stretching for ten minutes is part of my morning routine.',
+    },
+    {
+      id: 'tb-m10',
+      word: 'Avalanche',
+      category: 'Nature',
+      forbidden: ['snow', 'mountain', 'fall'],
+      def: 'A sudden, rapid slide of mass down a steep slope.',
+      example: 'Loud booms can sometimes trigger an avalanche in winter.',
+    },
+    {
+      id: 'tb-m11',
+      word: 'Bookmark',
+      category: 'Reading',
+      forbidden: ['book', 'page', 'read'],
+      def: 'A slim slip placed inside a volume to remember where you stopped.',
+      example: 'She used a dried leaf as a bookmark.',
+    },
+    {
+      id: 'tb-m12',
+      word: 'Compromise',
+      category: 'Communication',
+      forbidden: ['agree', 'middle', 'both'],
+      def: 'A settlement where each side gives up a little to reach a shared solution.',
+      example: 'We reached a fair compromise on where to eat dinner.',
+    },
+    {
+      id: 'tb-m13',
+      word: 'Greenhouse',
+      category: 'Nature',
+      forbidden: ['plants', 'glass', 'grow'],
+      def: 'A bright shelter built to keep warmth inside for delicate greenery.',
+      example: 'Tomatoes thrive inside the warm greenhouse even in April.',
+    },
+    {
+      id: 'tb-m14',
+      word: 'Riddle',
+      category: 'Mind Games',
+      forbidden: ['question', 'puzzle', 'answer'],
+      def: 'A clever, playful statement designed to test your wit.',
+      example: 'Nobody at the table could solve her favorite riddle.',
+    },
+    {
+      id: 'tb-m15',
+      word: 'Horizon',
+      category: 'Nature',
+      forbidden: ['sky', 'line', 'sun'],
+      def: 'The distant edge where land or ocean seems to meet the air above.',
+      example: 'A tiny sailboat appeared along the golden horizon.',
+    },
+  ],
+  hard: [
+    {
+      id: 'tb-h1',
+      word: 'Nostalgia',
+      category: 'Feelings',
+      forbidden: ['past', 'memory', 'miss'],
+      def: 'A bittersweet warmth felt when thinking fondly of earlier times.',
+      example: 'Hearing that old song filled him with sudden nostalgia.',
+    },
+    {
+      id: 'tb-h2',
+      word: 'Alibi',
+      category: 'Mystery',
+      forbidden: ['crime', 'proof', 'somewhere'],
+      def: 'Evidence showing a person was elsewhere when an incident took place.',
+      example: 'The train ticket gave the suspect a solid alibi.',
+    },
+    {
+      id: 'tb-h3',
+      word: 'Mirage',
+      category: 'Nature',
+      forbidden: ['desert', 'water', 'illusion'],
+      def: 'A trick of light in heated air that makes distant things look real when they are not.',
+      example: 'The shimmering lake on the highway turned out to be a mirage.',
+    },
+    {
+      id: 'tb-h4',
+      word: 'Empathy',
+      category: 'Feelings',
+      forbidden: ['feel', 'understand', 'other'],
+      def: 'The ability to step into someone else’s shoes and share their perspective.',
+      example: 'Good listeners show genuine empathy during hard times.',
+    },
+    {
+      id: 'tb-h5',
+      word: 'Procrastinate',
+      category: 'Habits',
+      forbidden: ['delay', 'later', 'lazy'],
+      def: 'To keep putting off an important task until the very last moment.',
+      example: 'Cleaning the desk is my favorite way to procrastinate.',
+    },
+    {
+      id: 'tb-h6',
+      word: 'Paradox',
+      category: 'Ideas',
+      forbidden: ['opposite', 'true', 'contradict'],
+      def: 'A statement that seems impossible at first yet reveals a surprising logic.',
+      example: 'Having too many choices making us less happy is a famous paradox.',
+    },
+    {
+      id: 'tb-h7',
+      word: 'Camouflage',
+      category: 'Nature',
+      forbidden: ['hide', 'color', 'blend'],
+      def: 'Patterns or coverings that help something disappear into its surroundings.',
+      example: 'The owl’s speckled feathers act as natural camouflage.',
+    },
+    {
+      id: 'tb-h8',
+      word: 'Serendipity',
+      category: 'Feelings',
+      forbidden: ['luck', 'accident', 'happy'],
+      def: 'Finding something wonderful when you were not even looking for it.',
+      example: 'Meeting her future mentor in a rainy cafe was pure serendipity.',
+    },
+    {
+      id: 'tb-h9',
+      word: 'Hypothesis',
+      category: 'Science',
+      forbidden: ['guess', 'test', 'science'],
+      def: 'A proposed explanation you investigate through evidence and observation.',
+      example: 'The experiment confirmed their initial hypothesis.',
+    },
+    {
+      id: 'tb-h10',
+      word: 'Diplomat',
+      category: 'Jobs',
+      forbidden: ['country', 'peace', 'talk'],
+      def: 'An official skilled at representing a nation and resolving disputes tactfully.',
+      example: 'She handled the tense meeting like a seasoned diplomat.',
+    },
+    {
+      id: 'tb-h11',
+      word: 'Momentum',
+      category: 'Ideas',
+      forbidden: ['speed', 'move', 'forward'],
+      def: 'The growing strength or energy that keeps an effort going once started.',
+      example: 'Two quick wins gave the small team real momentum.',
+    },
+    {
+      id: 'tb-h12',
+      word: 'Monologue',
+      category: 'Arts',
+      forbidden: ['speech', 'one', 'actor'],
+      def: 'A long spoken passage delivered by a single person without interruption.',
+      example: 'The play opened with a captivating five-minute monologue.',
+    },
+    {
+      id: 'tb-h13',
+      word: 'Catalyst',
+      category: 'Ideas',
+      forbidden: ['change', 'start', 'fast'],
+      def: 'A person or event that sparks major progress or transformation.',
+      example: 'That one honest conversation was the catalyst for the whole project.',
+    },
+    {
+      id: 'tb-h14',
+      word: 'Labyrinth',
+      category: 'Places',
+      forbidden: ['maze', 'lost', 'path'],
+      def: 'An intricate network of winding corridors that is tricky to navigate.',
+      example: 'The old town streets felt like a charming stone labyrinth.',
+    },
+    {
+      id: 'tb-h15',
+      word: 'Epiphany',
+      category: 'Feelings',
+      forbidden: ['idea', 'sudden', 'realize'],
+      def: 'A sudden, vivid moment of insight when everything finally clicks.',
+      example: 'Midway through her walk, she had an epiphany about the story ending.',
+    },
+  ],
+};
+
+export const ALL_SPECTRUM_PAIRS = [
+  ...SPECTRUM_PAIRS.easy.map((item) => ({ ...item, level: 'A1–A2' })),
+  ...SPECTRUM_PAIRS.medium.map((item) => ({ ...item, level: 'B1–B2' })),
+  ...SPECTRUM_PAIRS.hard.map((item) => ({ ...item, level: 'C1' })),
+  ...EXTRA_SPECTRUM_PAIRS,
+];
+
+export const ALL_TABOO_WORDS = [
+  ...TABOO_WORDS.easy.map((item) => ({ ...item, level: 'A1–A2' })),
+  ...TABOO_WORDS.medium.map((item) => ({ ...item, level: 'B1–B2' })),
+  ...TABOO_WORDS.hard.map((item) => ({ ...item, level: 'C1' })),
+  ...EXTRA_TABOO_WORDS,
+];
+
+function secureRandomIndex(length) {
+  if (length <= 1) return 0;
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    const arr = new Uint32Array(1);
+    const limit = Math.floor(0x100000000 / length) * length;
+    let val = 0;
+    do {
+      crypto.getRandomValues(arr);
+      val = arr[0];
+    } while (val >= limit);
+    return val % length;
+  }
+  return Math.floor(Math.random() * length);
+}
+
+export function pickUnusedItem(list, usedIds = []) {
+  const used = new Set(usedIds || []);
+  const fresh = list.filter((item) => !used.has(item.id));
+  const pool = fresh.length > 0 ? fresh : list;
+  return pool[secureRandomIndex(pool.length)];
+}
