@@ -1,6 +1,18 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { promoteSpectators, updateRoomPublic } from '../lib/roomStore';
 import { ESCAPE_MAPS, ESCAPE_MAP_ORDER, getEscapeMap } from '../data/escapeMaps';
+import {
+  playClick,
+  playClockChime,
+  playError,
+  playHatchBell,
+  playKeyBeep,
+  playPowerOn,
+  playSwitch,
+  playTumbler,
+  playUnlock,
+  playVictory,
+} from '../lib/soundFx';
 
 function normalizeList(val) {
   if (!val) return [];
@@ -26,6 +38,37 @@ function cryptoShuffle(list) {
   return arr;
 }
 
+const GEAR_DIRS = [
+  { id: 0, arrow: '↑', label: '12 (North)' },
+  { id: 1, arrow: '→', label: '3 (East)' },
+  { id: 2, arrow: '↓', label: '6 (South)' },
+  { id: 3, arrow: '←', label: '9 (West)' },
+];
+
+const LASER_COLORS = [
+  { id: 0, key: 'red', label: 'Ruby Red', dot: '#e84855' },
+  { id: 1, key: 'green', label: 'Emerald Green', dot: '#3ecf7c' },
+  { id: 2, key: 'blue', label: 'Sapphire Blue', dot: '#4da3ff' },
+];
+
+const WIRE_META = {
+  red: { id: 'red', label: 'Crimson Wire', hex: '#e04f52' },
+  gold: { id: 'gold', label: 'Amber Wire', hex: '#e8b339' },
+  blue: { id: 'blue', label: 'Cobalt Wire', hex: '#4b9cff' },
+};
+
+const ROMAN_DIGITS = {
+  '1': 'I',
+  '2': 'II',
+  '3': 'III',
+  '4': 'IV',
+  '5': 'V',
+  '6': 'VI',
+  '7': 'VII',
+  '8': 'VIII',
+  '9': 'IX',
+};
+
 function buildActiveEscapeState(playerOrder, mapId = 'cafe', swapRoles = false) {
   const map = getEscapeMap(mapId);
   const p0 = playerOrder[0];
@@ -44,6 +87,18 @@ function buildActiveEscapeState(playerOrder, mapId = 'cafe', swapRoles = false) 
     [false, true, true, false],
   ];
   const breakerTarget = breakerPatterns[cryptoRandInt(breakerPatterns.length)];
+
+  // Clockmaker signature: 4 brass gear orientations (0..3, never all 0)
+  const gearTarget = [0, 1, 2, 3].map(() => cryptoRandInt(4));
+  if (gearTarget.every((v) => v === 0)) gearTarget[1] = 2;
+
+  // Museum signature: 4 laser relay colors (0..2, never all 0)
+  const laserTarget = [0, 1, 2, 3].map(() => cryptoRandInt(3));
+  if (laserTarget.every((v) => v === 0)) laserTarget[2] = 1;
+
+  // Museum signature: 3-wire locker disarm sequence
+  const wireOrder = cryptoShuffle(['red', 'gold', 'blue']);
+
   const symbolCode = cryptoShuffle(map.symbols.map((s) => s.id)).slice(0, 3);
   const hour = 1 + cryptoRandInt(11);
   const minute = [15, 30, 45][cryptoRandInt(3)];
@@ -65,6 +120,9 @@ function buildActiveEscapeState(playerOrder, mapId = 'cafe', swapRoles = false) 
     },
     seed: {
       breakerTarget,
+      gearTarget,
+      laserTarget,
+      wireOrder,
       symbolCode,
       clockTarget: { hour, minute },
       safeCode,
@@ -72,8 +130,12 @@ function buildActiveEscapeState(playerOrder, mapId = 'cafe', swapRoles = false) 
       doorBDialTarget,
     },
     breakers: [false, false, false, false],
+    gearAngles: [0, 0, 0, 0],
+    laserChannels: [0, 0, 0, 0],
     powerOn: false,
     drawerUnlocked: false,
+    lockerUnscrewed: false,
+    wiresCut: [],
     grinderSolved: false,
     safeUnlocked: false,
     clockSolved: false,
@@ -83,6 +145,7 @@ function buildActiveEscapeState(playerOrder, mapId = 'cafe', swapRoles = false) 
       roomA: [],
       roomB: [],
     },
+    notes: [],
     lastHatchEvent: null,
     hatchCount: 0,
     hintsUsed: 0,
@@ -446,6 +509,7 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
   const [lensActive, setLensActive] = useState(false);
   const [lensPos, setLensPos] = useState(50);
   const [doorDial, setDoorDial] = useState(1);
+  const [noteDraft, setNoteDraft] = useState('');
 
   // Keep symbolGuess synced whenever map switches
   useEffect(() => {
@@ -470,6 +534,31 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
   const myInventory = normalizeList(game.inventory?.[myRoomSide]);
   const partnerInventory = normalizeList(game.inventory?.[partnerRoomSide]);
   const hasItem = (itemId) => myInventory.includes(itemId);
+
+  // Reactive cross-room sound effects (never fire on initial mount)
+  const prevPowerRef = useRef(Boolean(game.powerOn));
+  const prevHatchTsRef = useRef(game.lastHatchEvent?.ts || 0);
+  const prevPhaseRef = useRef(game.phase);
+
+  useEffect(() => {
+    if (game.powerOn && !prevPowerRef.current) playPowerOn();
+    prevPowerRef.current = Boolean(game.powerOn);
+  }, [game.powerOn]);
+
+  useEffect(() => {
+    const ts = game.lastHatchEvent?.ts || 0;
+    if (ts && ts !== prevHatchTsRef.current && game.lastHatchEvent?.toRoom === myRoomSide) {
+      playHatchBell();
+    }
+    prevHatchTsRef.current = ts;
+  }, [game.lastHatchEvent?.ts, game.lastHatchEvent?.toRoom, myRoomSide]);
+
+  useEffect(() => {
+    if (game.phase === 'escaped' && prevPhaseRef.current !== 'escaped') {
+      playVictory();
+    }
+    prevPhaseRef.current = game.phase;
+  }, [game.phase]);
 
   useEffect(() => {
     if (game.phase !== 'playing') return undefined;
@@ -559,6 +648,7 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
   // --- GAMEPLAY ACTIONS ---
   const handleToggleBreaker = async (idx) => {
     if (busy || game.powerOn) return;
+    playSwitch(!Boolean(game.breakers?.[idx]));
     onActivity?.('Adjusting switches...');
     await mutateGame((current) => {
       const g = current.game;
@@ -588,9 +678,11 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
     const target = normalizeList(game.seed?.symbolCode);
     const matched = target.length === 3 && symbolGuess.every((sym, i) => sym === target[i]);
     if (!matched) {
+      playError();
       setFeedback(`The lock refuses to budge — ask ${partnerName} to double-check the 3-symbol order!`);
       return;
     }
+    playUnlock();
     onActivity?.('Unlocked symbol lock!');
     setFeedback('');
     await mutateGame((current) => {
@@ -615,14 +707,174 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
     });
   };
 
+  const handleRotateGear = async (idx) => {
+    if (busy || game.powerOn) return;
+    playTumbler();
+    onActivity?.('Aligning brass gears...');
+    await mutateGame((current) => {
+      const g = current.game;
+      const curMap = getEscapeMap(g.mapId);
+      const nextAngles = [0, 1, 2, 3].map((i) => {
+        const cur = Number(g.gearAngles?.[i] || 0);
+        return i === idx ? (cur + 1) % 4 : cur;
+      });
+      const target = normalizeList(g.seed?.gearTarget);
+      const matched =
+        target.length === 4 && nextAngles.every((val, i) => val === Number(target[i]));
+      const nextLog = [...normalizeList(g.log)];
+      if (matched) nextLog.push(curMap.text.powerRestoredLog);
+      return {
+        ...current,
+        game: {
+          ...g,
+          gearAngles: nextAngles,
+          powerOn: matched ? true : g.powerOn,
+          log: nextLog.slice(-14),
+        },
+      };
+    });
+  };
+
+  const handleCycleLaser = async (idx) => {
+    if (busy || game.powerOn) return;
+    playSwitch(true);
+    onActivity?.('Tuning laser relays...');
+    await mutateGame((current) => {
+      const g = current.game;
+      const curMap = getEscapeMap(g.mapId);
+      const nextCh = [0, 1, 2, 3].map((i) => {
+        const cur = Number(g.laserChannels?.[i] || 0);
+        return i === idx ? (cur + 1) % 3 : cur;
+      });
+      const target = normalizeList(g.seed?.laserTarget);
+      const matched =
+        target.length === 4 && nextCh.every((val, i) => val === Number(target[i]));
+      const nextLog = [...normalizeList(g.log)];
+      if (matched) nextLog.push(curMap.text.powerRestoredLog);
+      return {
+        ...current,
+        game: {
+          ...g,
+          laserChannels: nextCh,
+          powerOn: matched ? true : g.powerOn,
+          log: nextLog.slice(-14),
+        },
+      };
+    });
+  };
+
+  const handleCutMuseumWire = async (wireId) => {
+    if (busy || game.grinderSolved || !game.lockerUnscrewed) return;
+    const cutSoFar = normalizeList(game.wiresCut);
+    if (cutSoFar.includes(wireId)) return;
+    const targetOrder = normalizeList(game.seed?.wireOrder);
+    const expected = targetOrder[cutSoFar.length];
+
+    if (wireId !== expected) {
+      playError();
+      setFeedback('⚡ Alarm spark! Wrong wire order — wires reset! Ask your partner for the sticker inside the Crown Case.');
+      await mutateGame((current) => ({
+        ...current,
+        game: {
+          ...current.game,
+          wiresCut: [],
+        },
+      }));
+      return;
+    }
+
+    const nextCut = [...cutSoFar, wireId];
+    const allCut = nextCut.length >= 3;
+    setFeedback('');
+    if (allCut) {
+      playUnlock();
+    } else {
+      playSwitch(true);
+    }
+
+    await mutateGame((current) => {
+      const g = current.game;
+      if (g.grinderSolved) return current;
+      const curMap = getEscapeMap(g.mapId);
+      const invB = [...normalizeList(g.inventory?.roomB)];
+      const nextLog = [...normalizeList(g.log)];
+      if (allCut) {
+        if (!invB.includes('scanner')) invB.push('scanner');
+        nextLog.push(`🔦 ${nameOf(uid)} ${curMap.text.grinderSolvedLog}`);
+      }
+      return {
+        ...current,
+        game: {
+          ...g,
+          wiresCut: nextCut,
+          grinderSolved: allCut ? true : g.grinderSolved,
+          inventory: { roomA: normalizeList(g.inventory?.roomA), roomB: invB },
+          log: nextLog.slice(-14),
+        },
+      };
+    });
+  };
+
+  const handleAddClueNote = async (e) => {
+    e.preventDefault();
+    const clean = noteDraft.trim().slice(0, 48);
+    if (!clean || busy) return;
+    playClick();
+    setNoteDraft('');
+    await mutateGame((current) => {
+      const existing = normalizeList(current.game.notes);
+      const nextNotes = [
+        ...existing,
+        { id: 'n-' + Date.now(), by: nameOf(uid), text: clean },
+      ].slice(-6);
+      return {
+        ...current,
+        game: {
+          ...current.game,
+          notes: nextNotes,
+        },
+      };
+    });
+  };
+
+  const handleDeleteClueNote = async (noteId) => {
+    if (busy) return;
+    playClick();
+    await mutateGame((current) => ({
+      ...current,
+      game: {
+        ...current.game,
+        notes: normalizeList(current.game.notes).filter((n) => n.id !== noteId),
+      },
+    }));
+  };
+
   const handleUseToolOnGrinder = async () => {
     if (busy || game.grinderSolved || !hasItem('tool')) return;
+    playUnlock();
     onActivity?.('Using tool...');
     await mutateGame((current) => {
       const g = current.game;
       if (g.grinderSolved) return current;
       const curMap = getEscapeMap(g.mapId);
       const invB = normalizeList(g.inventory?.roomB).filter((it) => it !== 'tool');
+      // Museum Heist: Screwdriver opens the bolted lid -> reveals 3-wire disarm puzzle!
+      if (curMap.id === 'museum') {
+        const nextLog = [
+          ...normalizeList(g.log),
+          `🪛 ${nameOf(uid)} unscrewed the Security Locker lid — 3 colored alarm wires inside!`,
+        ];
+        return {
+          ...current,
+          game: {
+            ...g,
+            lockerUnscrewed: true,
+            wiresCut: [],
+            inventory: { roomA: normalizeList(g.inventory?.roomA), roomB: invB },
+            log: nextLog.slice(-14),
+          },
+        };
+      }
       if (!invB.includes('scanner')) invB.push('scanner');
       const nextLog = [
         ...normalizeList(g.log),
@@ -647,10 +899,12 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
       return;
     }
     if (safeDigits !== String(game.seed?.safeCode || '')) {
+      playError();
       setFeedback(`Wrong 4-digit code! Ask ${partnerName} to scan with the ${map.items.scanner.name}.`);
       setSafeDigits('');
       return;
     }
+    playUnlock();
     onActivity?.('Cracked the safe!');
     setFeedback('');
     await mutateGame((current) => {
@@ -679,9 +933,11 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
     if (busy || game.clockSolved) return;
     const target = game.seed?.clockTarget;
     if (!target || clockHour !== target.hour || clockMinute !== target.minute) {
+      playError();
       setFeedback(`No chime yet — check the exact time from ${partnerName}’s room!`);
       return;
     }
+    playClockChime();
     onActivity?.('Chiming the clock!');
     setFeedback('');
     await mutateGame((current) => {
@@ -708,6 +964,7 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
 
   const handleSendViaHatch = async (itemId) => {
     if (busy || !hasItem(itemId)) return;
+    playHatchBell();
     const item = map.items[itemId];
     onActivity?.(`Passing ${item?.name || 'item'} through ${map.hatchName}...`);
     await mutateGame((current) => {
@@ -750,13 +1007,16 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
     const neededDial = isA ? game.seed?.doorADialTarget : game.seed?.doorBDialTarget;
 
     if (!hasItem(neededKey)) {
+      playError();
       setFeedback(`You need the ${map.items[neededKey].icon} ${map.items[neededKey].name} to unlock this exit!`);
       return;
     }
     if (doorDial !== neededDial) {
+      playError();
       setFeedback(`Seal Dial #${doorDial} won’t budge! Ask ${partnerName} for your Seal Number.`);
       return;
     }
+    playUnlock();
     setFeedback('');
     onActivity?.('Unlocking exit bolt!');
     await mutateGame((current) => {
@@ -793,17 +1053,34 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
   const handleSmartHint = async () => {
     let tip = '';
     if (!game.powerOn) {
-      tip =
-        myRoomSide === 'roomA'
-          ? `Inspect ${txt.powerGaugeTitle} and read which of the 4 switches should be ON vs OFF to ${partnerName}.`
-          : `Ask ${partnerName} to inspect ${txt.powerGaugeTitle} in ${map.roomA.name}, then match those 4 switches in ${txt.breakerTitle}!`;
+      if (map.id === 'clockmaker') {
+        tip =
+          myRoomSide === 'roomA'
+            ? `Inspect your Tension Diagram and read the 4 Brass Gear arrow directions (↑/→/↓/←) to ${partnerName}.`
+            : `Ask ${partnerName} to read the 4 Brass Gear arrow directions from the Study’s Tension Diagram, then spin your 4 Brass Gears to match!`;
+      } else if (map.id === 'museum') {
+        tip =
+          myRoomSide === 'roomA'
+            ? `Inspect the Curator Plaque and tell ${partnerName} the 4 glowing crystal colors (Red/Green/Blue) in order.`
+            : `Ask ${partnerName} for the 4 crystal colors on the Curator Plaque, then tune your 4 Laser Relays to match!`;
+      } else {
+        tip =
+          myRoomSide === 'roomA'
+            ? `Inspect ${txt.powerGaugeTitle} and read which of the 4 switches should be ON vs OFF to ${partnerName}.`
+            : `Ask ${partnerName} to inspect ${txt.powerGaugeTitle} in ${map.roomA.name}, then match those 4 switches in ${txt.breakerTitle}!`;
+      }
     } else if (!game.drawerUnlocked) {
       tip =
         myRoomSide === 'roomA'
           ? `Ask ${partnerName} for the 3-symbol sequence in ${txt.ledgerTitle}, then enter it into ${txt.drawerTitle}.`
           : `Now that power is ON, open ${txt.ledgerTitle} and describe the 3 symbols in order to ${partnerName}!`;
     } else if (!game.grinderSolved) {
-      if (hasItem('tool') && myRoomSide === 'roomA') {
+      if (map.id === 'museum' && game.lockerUnscrewed) {
+        tip =
+          myRoomSide === 'roomA'
+            ? `Check inside your unlocked Crown Case — there is a 3-color Wire Disarm Sticker for ${partnerName}’s Security Locker!`
+            : `Ask ${partnerName} to open their unlocked Crown Case and read the 3-color Wire Disarm Order!`;
+      } else if (hasItem('tool') && myRoomSide === 'roomA') {
         tip = `Slide the ${map.items.tool.name} through the ${map.hatchName} to ${partnerName}!`;
       } else if (hasItem('tool') && myRoomSide === 'roomB') {
         tip = `Open ${txt.grinderTitle} and use the ${map.items.tool.name}!`;
@@ -999,56 +1276,189 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
       );
     } else if (activeSpot === 'gauge') {
       title = txt.powerGaugeTitle;
-      const target = normalizeList(game.seed?.breakerTarget);
-      body = (
-        <div className="esc-modal-stack">
-          <p className="muted-text">{game.powerOn ? txt.powerGaugeOn : txt.powerGaugeOff}</p>
-          <div className="esc-schematic-grid">
-            {map.switches.map((lbl, i) => {
-              const shouldBeOn = Boolean(target[i]);
-              return (
-                <div key={lbl} className={`esc-schematic-cell ${shouldBeOn ? 'is-on' : 'is-off'}`}>
-                  <span className="esc-schematic-label">{lbl}</span>
-                  <strong className="esc-schematic-state">{shouldBeOn ? '▲ ON' : '▼ OFF'}</strong>
-                </div>
-              );
-            })}
+      if (map.id === 'clockmaker') {
+        const gearTargets = normalizeList(game.seed?.gearTarget);
+        body = (
+          <div className="esc-modal-stack">
+            <p className="muted-text">{game.powerOn ? txt.powerGaugeOn : txt.powerGaugeOff}</p>
+            <div className="esc-schematic-grid">
+              {map.switches.map((lbl, i) => {
+                const dirIdx = Number(gearTargets[i] || 0);
+                const dir = GEAR_DIRS[dirIdx] || GEAR_DIRS[0];
+                return (
+                  <div key={lbl} className="esc-schematic-cell is-gear">
+                    <span className="esc-schematic-label">{lbl}</span>
+                    <div
+                      className="esc-gear-dial-mini"
+                      style={{ transform: `rotate(${dirIdx * 90}deg)` }}
+                    >
+                      <span className="esc-gear-pointer">▲</span>
+                    </div>
+                    <strong className="esc-schematic-state">
+                      {dir.arrow} {dir.label.split(' ')[0]}
+                    </strong>
+                  </div>
+                );
+              })}
+            </div>
+            {game.powerOn ? (
+              <div className="esc-success-banner">{txt.powerGaugeAfter}</div>
+            ) : (
+              <p className="muted-tiny">
+                Tell <strong>{partnerName}</strong> which way each of the 4 Brass Gears must point (↑ / → / ↓ / ←)!
+              </p>
+            )}
           </div>
-          {game.powerOn ? (
-            <div className="esc-success-banner">{txt.powerGaugeAfter}</div>
-          ) : (
-            <p className="muted-tiny">
-              Tell <strong>{partnerName}</strong> which of the 4 switches should be ON vs OFF!
-            </p>
-          )}
-        </div>
-      );
+        );
+      } else if (map.id === 'museum') {
+        const laserTargets = normalizeList(game.seed?.laserTarget);
+        body = (
+          <div className="esc-modal-stack">
+            <p className="muted-text">{game.powerOn ? txt.powerGaugeOn : txt.powerGaugeOff}</p>
+            <div className="esc-schematic-grid">
+              {map.switches.map((lbl, i) => {
+                const cIdx = Number(laserTargets[i] || 0);
+                const c = LASER_COLORS[cIdx] || LASER_COLORS[0];
+                return (
+                  <div key={lbl} className={`esc-schematic-cell is-laser-${c.key}`}>
+                    <span className="esc-schematic-label">{lbl}</span>
+                    <span className="esc-crystal-orb" style={{ background: c.dot, boxShadow: `0 0 12px ${c.dot}` }} />
+                    <strong className="esc-schematic-state">{c.label.split(' ')[0]}</strong>
+                  </div>
+                );
+              })}
+            </div>
+            {game.powerOn ? (
+              <div className="esc-success-banner">{txt.powerGaugeAfter}</div>
+            ) : (
+              <p className="muted-tiny">
+                Tell <strong>{partnerName}</strong> the exact color sequence (Ruby / Emerald / Sapphire) for L1–L4!
+              </p>
+            )}
+          </div>
+        );
+      } else {
+        const target = normalizeList(game.seed?.breakerTarget);
+        body = (
+          <div className="esc-modal-stack">
+            <p className="muted-text">{game.powerOn ? txt.powerGaugeOn : txt.powerGaugeOff}</p>
+            <div className="esc-schematic-grid">
+              {map.switches.map((lbl, i) => {
+                const shouldBeOn = Boolean(target[i]);
+                return (
+                  <div key={lbl} className={`esc-schematic-cell ${shouldBeOn ? 'is-on' : 'is-off'}`}>
+                    <span className="esc-schematic-label">{lbl}</span>
+                    <strong className="esc-schematic-state">{shouldBeOn ? '▲ ON' : '▼ OFF'}</strong>
+                  </div>
+                );
+              })}
+            </div>
+            {game.powerOn ? (
+              <div className="esc-success-banner">{txt.powerGaugeAfter}</div>
+            ) : (
+              <p className="muted-tiny">
+                Tell <strong>{partnerName}</strong> which of the 4 switches should be ON vs OFF!
+              </p>
+            )}
+          </div>
+        );
+      }
     } else if (activeSpot === 'breakers') {
       title = txt.breakerTitle;
-      body = (
-        <div className="esc-modal-stack">
-          <p className="muted-text">{game.powerOn ? txt.breakerOn : txt.breakerOff}</p>
-          <div className="esc-breaker-row">
-            {map.switches.map((lbl, i) => {
-              const isOn = Boolean(game.breakers?.[i]);
-              return (
-                <button
-                  key={lbl}
-                  type="button"
-                  className={`esc-breaker-switch ${isOn ? 'is-on' : 'is-off'}`}
-                  disabled={busy || game.powerOn}
-                  onClick={() => handleToggleBreaker(i)}
-                >
-                  <span className="esc-breaker-led" />
-                  <span className="esc-breaker-lever">{isOn ? 'ON' : 'OFF'}</span>
-                  <span className="esc-breaker-lbl">{lbl}</span>
-                </button>
-              );
-            })}
+      if (map.id === 'clockmaker') {
+        body = (
+          <div className="esc-modal-stack">
+            <p className="muted-text">
+              {game.powerOn
+                ? txt.breakerOn
+                : `Tap each Brass Gear to spin it 90° until all 4 pointers match ${partnerName}’s Tension Diagram:`}
+            </p>
+            <div className="esc-breaker-row">
+              {map.switches.map((lbl, i) => {
+                const ang = Number(game.gearAngles?.[i] || 0);
+                const dir = GEAR_DIRS[ang] || GEAR_DIRS[0];
+                return (
+                  <button
+                    key={lbl}
+                    type="button"
+                    className={`esc-gear-wheel-btn ${game.powerOn ? 'is-locked-on' : ''}`}
+                    disabled={busy || game.powerOn}
+                    onClick={() => handleRotateGear(i)}
+                  >
+                    <div
+                      className="esc-gear-dial-big"
+                      style={{ transform: `rotate(${ang * 90}deg)` }}
+                    >
+                      <span className="esc-gear-pointer">▲</span>
+                    </div>
+                    <strong style={{ color: '#fae0a0', fontSize: 13 }}>{dir.arrow}</strong>
+                    <span className="esc-breaker-lbl">{lbl}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {game.powerOn && <div className="esc-success-banner">{txt.breakerAfter}</div>}
           </div>
-          {game.powerOn && <div className="esc-success-banner">{txt.breakerAfter}</div>}
-        </div>
-      );
+        );
+      } else if (map.id === 'museum') {
+        body = (
+          <div className="esc-modal-stack">
+            <p className="muted-text">
+              {game.powerOn
+                ? txt.breakerOn
+                : `Tap each Laser Relay crystal to cycle Ruby → Emerald → Sapphire to match ${partnerName}’s Curator Plaque:`}
+            </p>
+            <div className="esc-breaker-row">
+              {map.switches.map((lbl, i) => {
+                const cIdx = Number(game.laserChannels?.[i] || 0);
+                const c = LASER_COLORS[cIdx] || LASER_COLORS[0];
+                return (
+                  <button
+                    key={lbl}
+                    type="button"
+                    className={`esc-laser-btn is-laser-${c.key}`}
+                    disabled={busy || game.powerOn}
+                    onClick={() => handleCycleLaser(i)}
+                  >
+                    <span
+                      className="esc-crystal-orb is-large"
+                      style={{ background: c.dot, boxShadow: `0 0 16px ${c.dot}` }}
+                    />
+                    <strong style={{ fontSize: 12, color: '#fff5e6' }}>{c.label.split(' ')[0]}</strong>
+                    <span className="esc-breaker-lbl">{lbl}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {game.powerOn && <div className="esc-success-banner">{txt.breakerAfter}</div>}
+          </div>
+        );
+      } else {
+        body = (
+          <div className="esc-modal-stack">
+            <p className="muted-text">{game.powerOn ? txt.breakerOn : txt.breakerOff}</p>
+            <div className="esc-breaker-row">
+              {map.switches.map((lbl, i) => {
+                const isOn = Boolean(game.breakers?.[i]);
+                return (
+                  <button
+                    key={lbl}
+                    type="button"
+                    className={`esc-breaker-switch ${isOn ? 'is-on' : 'is-off'}`}
+                    disabled={busy || game.powerOn}
+                    onClick={() => handleToggleBreaker(i)}
+                  >
+                    <span className="esc-breaker-led" />
+                    <span className="esc-breaker-lever">{isOn ? 'ON' : 'OFF'}</span>
+                    <span className="esc-breaker-lbl">{lbl}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {game.powerOn && <div className="esc-success-banner">{txt.breakerAfter}</div>}
+          </div>
+        );
+      }
     } else if (activeSpot === 'ledger') {
       title = txt.ledgerTitle;
       const symSeq = normalizeList(game.seed?.symbolCode);
@@ -1080,11 +1490,31 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
       );
     } else if (activeSpot === 'drawer') {
       title = txt.drawerTitle;
+      const wireSeq = normalizeList(game.seed?.wireOrder);
       body = game.drawerUnlocked ? (
         <div className="esc-modal-stack">
           <div className="esc-success-banner">
             🔓 Unlocked! You found the <strong>{map.items.tool.icon} {map.items.tool.name}</strong>.
           </div>
+          {map.id === 'museum' && wireSeq.length === 3 && (
+            <div className="esc-clue-card">
+              <div className="muted-tiny">SECURITY WIRE DISARM STICKER INSIDE CASE:</div>
+              <div className="esc-wire-clue-row">
+                {wireSeq.map((wId, idx) => {
+                  const w = WIRE_META[wId];
+                  return (
+                    <span key={wId} className="esc-wire-pill" style={{ borderColor: w.hex }}>
+                      <span className="esc-wire-dot" style={{ background: w.hex }} />
+                      {idx + 1}. {w.label.split(' ')[0]}
+                    </span>
+                  );
+                })}
+              </div>
+              <p className="muted-tiny" style={{ margin: '6px 0 0' }}>
+                Tell <strong>{partnerName}</strong> this exact wire order once they unscrew the Security Locker!
+              </p>
+            </div>
+          )}
           {hasItem('tool') && (
             <button
               type="button"
@@ -1108,6 +1538,7 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
                   type="button"
                   className="esc-symbol-dial"
                   onClick={() => {
+                    playTumbler();
                     const curPos = map.symbols.findIndex((s) => s.id === symId);
                     const nextSym = map.symbols[(curPos + 1) % map.symbols.length].id;
                     setSymbolGuess((prev) => prev.map((v, i) => (i === slotIdx ? nextSym : v)));
@@ -1131,6 +1562,7 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
     } else if (activeSpot === 'grinder') {
       title = txt.grinderTitle;
       const ct = game.seed?.clockTarget || { hour: 4, minute: 30 };
+      const cutList = normalizeList(game.wiresCut);
       body = game.grinderSolved ? (
         <div className="esc-modal-stack">
           <div className="esc-success-banner">{txt.grinderSolvedBanner}</div>
@@ -1153,6 +1585,36 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
               ⇄ Slide {map.items.scanner.icon} {map.items.scanner.name} through {map.hatchName} to {partnerName}
             </button>
           )}
+        </div>
+      ) : map.id === 'museum' && game.lockerUnscrewed ? (
+        <div className="esc-modal-stack">
+          <p className="muted-text">
+            Lid unscrewed! Three live alarm wires guard the UV Flashlight inside. Ask{' '}
+            <strong>{partnerName}</strong> for the <strong>Wire Disarm Sticker</strong> inside the
+            Crown Case and cut them in exact order ({cutList.length}/3 cut):
+          </p>
+          <div className="esc-wire-panel">
+            {['red', 'gold', 'blue'].map((wId) => {
+              const w = WIRE_META[wId];
+              const isCut = cutList.includes(wId);
+              return (
+                <button
+                  key={wId}
+                  type="button"
+                  className={`esc-wire-btn ${isCut ? 'is-cut' : ''}`}
+                  disabled={busy || isCut}
+                  onClick={() => handleCutMuseumWire(wId)}
+                >
+                  <span
+                    className="esc-wire-cable"
+                    style={{ background: isCut ? '#4d4640' : w.hex }}
+                  />
+                  <strong>{isCut ? `✂ ${w.label} (Cut)` : `✂ Cut ${w.label}`}</strong>
+                </button>
+              );
+            })}
+          </div>
+          {feedback && <p className="error-text">{feedback}</p>}
         </div>
       ) : (
         <div className="esc-modal-stack">
@@ -1206,6 +1668,7 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
               {codeChars.map((digit, i) => {
                 const posPct = 14 + i * 24;
                 const visible = lensActive && Math.abs(lensPos - posPct) < 24;
+                const shown = map.id === 'clockmaker' ? ROMAN_DIGITS[digit] || digit : digit;
                 return (
                   <span
                     key={i}
@@ -1213,7 +1676,7 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
                       visible ? 'is-revealed' : ''
                     }`}
                   >
-                    {visible ? digit : '·'}
+                    {visible ? shown : '·'}
                   </span>
                 );
               })}
@@ -1281,31 +1744,52 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
           <p className="muted-text">{txt.safePrompt}</p>
           <div className="esc-safe-chassis">
             <div className="esc-safe-display">
-              {[0, 1, 2, 3].map((i) => (
-                <span key={i} className="esc-safe-slot">
-                  {safeDigits[i] || '•'}
-                </span>
-              ))}
+              {[0, 1, 2, 3].map((i) => {
+                const raw = safeDigits[i];
+                const shown = raw
+                  ? map.id === 'clockmaker'
+                    ? ROMAN_DIGITS[raw] || raw
+                    : raw
+                  : '•';
+                return (
+                  <span key={i} className="esc-safe-slot">
+                    {shown}
+                  </span>
+                );
+              })}
             </div>
             <div className="esc-keypad">
-              {['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Clear', '0', 'Unlock'].map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  className={`esc-key-btn ${key === 'Unlock' ? 'is-submit' : ''} ${
-                    key === 'Clear' ? 'is-clear' : ''
-                  }`}
-                  disabled={busy}
-                  onClick={() => {
-                    setFeedback('');
-                    if (key === 'Clear') setSafeDigits('');
-                    else if (key === 'Unlock') handleTrySafeCode();
-                    else if (safeDigits.length < 4) setSafeDigits((d) => d + key);
-                  }}
-                >
-                  {key}
-                </button>
-              ))}
+              {['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Clear', '0', 'Unlock'].map((key) => {
+                if (map.id === 'clockmaker' && key === '0') {
+                  return <div key="spacer" />;
+                }
+                const label =
+                  map.id === 'clockmaker' && ROMAN_DIGITS[key] ? ROMAN_DIGITS[key] : key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`esc-key-btn ${key === 'Unlock' ? 'is-submit' : ''} ${
+                      key === 'Clear' ? 'is-clear' : ''
+                    }`}
+                    disabled={busy}
+                    onClick={() => {
+                      setFeedback('');
+                      if (key === 'Clear') {
+                        playClick();
+                        setSafeDigits('');
+                      } else if (key === 'Unlock') {
+                        handleTrySafeCode();
+                      } else if (safeDigits.length < 4) {
+                        playKeyBeep(key);
+                        setSafeDigits((d) => d + key);
+                      }
+                    }}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
             </div>
           </div>
           {feedback && <p className="error-text">{feedback}</p>}
@@ -1394,28 +1878,40 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
-                onClick={() => setClockHour((h) => (h <= 1 ? 12 : h - 1))}
+                onClick={() => {
+                  playTumbler();
+                  setClockHour((h) => (h <= 1 ? 12 : h - 1));
+                }}
               >
                 −1 Hr
               </button>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
-                onClick={() => setClockHour((h) => (h >= 12 ? 1 : h + 1))}
+                onClick={() => {
+                  playTumbler();
+                  setClockHour((h) => (h >= 12 ? 1 : h + 1));
+                }}
               >
                 +1 Hr
               </button>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
-                onClick={() => setClockMinute((m) => (m === 0 ? 45 : m - 15))}
+                onClick={() => {
+                  playTumbler();
+                  setClockMinute((m) => (m === 0 ? 45 : m - 15));
+                }}
               >
                 −15 Min
               </button>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
-                onClick={() => setClockMinute((m) => (m + 15) % 60)}
+                onClick={() => {
+                  playTumbler();
+                  setClockMinute((m) => (m + 15) % 60);
+                }}
               >
                 +15 Min
               </button>
@@ -1648,7 +2144,10 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
               map={map}
               roomSide={myRoomSide}
               game={game}
-              onInspect={(spot) => setActiveSpot(spot)}
+              onInspect={(spot) => {
+                playClick();
+                setActiveSpot(spot);
+              }}
               activeSpot={activeSpot}
               showLabels={showLabels}
             />
@@ -1706,19 +2205,61 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
             </aside>
           </div>
 
-          {/* DISCOVERY LOG */}
-          <div className="esc-log-box">
-            <div className="muted-tiny" style={{ fontWeight: 700, marginBottom: 4 }}>
-              Shared Discovery Log
+          {/* SHARED DISCOVERY LOG & TEAM CLUE NOTES */}
+          <div className="esc-bottom-grid">
+            <div className="esc-log-box">
+              <div className="muted-tiny" style={{ fontWeight: 700, marginBottom: 4 }}>
+                Shared Discovery Log
+              </div>
+              <div className="compact-log">
+                {normalizeList(game.log)
+                  .slice(-5)
+                  .map((line, i) => (
+                    <div key={i} className="muted-tiny">
+                      • {line}
+                    </div>
+                  ))}
+              </div>
             </div>
-            <div className="compact-log">
-              {normalizeList(game.log)
-                .slice(-5)
-                .map((line, i) => (
-                  <div key={i} className="muted-tiny">
-                    • {line}
-                  </div>
-                ))}
+
+            <div className="esc-notes-box">
+              <div className="muted-tiny" style={{ fontWeight: 700, marginBottom: 6 }}>
+                📝 Shared Team Clue Notes
+              </div>
+              <form className="esc-notes-form" onSubmit={handleAddClueNote}>
+                <input
+                  type="text"
+                  className="input esc-note-input"
+                  placeholder="Pin a code or clue (e.g. Safe: 7294)..."
+                  maxLength={48}
+                  value={noteDraft}
+                  onChange={(e) => setNoteDraft(e.target.value)}
+                />
+                <button type="submit" className="btn btn-secondary btn-sm" disabled={busy || !noteDraft.trim()}>
+                  Pin
+                </button>
+              </form>
+              <div className="esc-notes-list">
+                {normalizeList(game.notes).length === 0 ? (
+                  <span className="muted-tiny">No pinned clues yet — both players see notes here!</span>
+                ) : (
+                  normalizeList(game.notes).map((note) => (
+                    <span key={note.id} className="esc-note-chip">
+                      <span>
+                        <strong>{note.by}:</strong> {note.text}
+                      </span>
+                      <button
+                        type="button"
+                        className="esc-note-del"
+                        onClick={() => handleDeleteClueNote(note.id)}
+                        aria-label="Remove note"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))
+                )}
+              </div>
             </div>
           </div>
         </>

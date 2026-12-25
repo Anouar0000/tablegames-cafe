@@ -1,7 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { shuffleArray } from '../data/morePacks';
 import { promoteSpectators, updateRoomPublic } from '../lib/roomStore';
 import { ExplodingCatCardArt } from '../components/TabletopArt';
+import {
+  playBomb,
+  playCardFlip,
+  playDefuse,
+  playNope,
+  playVictory,
+} from '../lib/soundFx';
 
 const NOPE_WINDOW_MS = 5500;
 
@@ -553,9 +560,11 @@ export function createInitialExplodingCatsState(playerOrder) {
 export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onActivity }) {
   const game = room.game;
   const [selectedIdx, setSelectedIdx] = useState(null);
+  const [infoIdx, setInfoIdx] = useState(null);
   const [targetUid, setTargetUid] = useState('');
   const [showRules, setShowRules] = useState(false);
   const [nopeMsLeft, setNopeMsLeft] = useState(NOPE_WINDOW_MS);
+  const [peekDismissedSig, setPeekDismissedSig] = useState('');
 
   const playerOrder = room.playerOrder;
   const eliminated = normalizeList(game.eliminated);
@@ -604,8 +613,51 @@ export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onA
   // Reset selection on turn/phase change
   useEffect(() => {
     setSelectedIdx(null);
+    setInfoIdx(null);
     setTargetUid('');
   }, [game.phase, game.turnUid, myHand.length]);
+
+  // Close compact card context menu / info bubble when clicking outside any card slot
+  useEffect(() => {
+    if (selectedIdx === null && infoIdx === null) return undefined;
+    const onDocClick = (e) => {
+      if (!e.target.closest('.ec-card-slot')) {
+        setSelectedIdx(null);
+        setInfoIdx(null);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [selectedIdx, infoIdx]);
+
+  // Reactive tabletop sounds for everyone at the table
+  const prevElimLenRef = useRef(eliminated.length);
+  const prevPhaseRef = useRef(game.phase);
+  const prevNopeRef = useRef(pa?.nopeCount || 0);
+
+  useEffect(() => {
+    if (eliminated.length > prevElimLenRef.current) {
+      playBomb();
+    }
+    prevElimLenRef.current = eliminated.length;
+  }, [eliminated.length]);
+
+  useEffect(() => {
+    if (game.phase === 'defuse' && prevPhaseRef.current !== 'defuse') {
+      playDefuse();
+    } else if (game.phase === 'finished' && prevPhaseRef.current !== 'finished') {
+      playVictory();
+    }
+    prevPhaseRef.current = game.phase;
+  }, [game.phase]);
+
+  useEffect(() => {
+    const curNope = pa?.nopeCount || 0;
+    if (curNope > prevNopeRef.current) {
+      playNope();
+    }
+    prevNopeRef.current = curNope;
+  }, [pa?.nopeCount]);
 
   // Auto-select first valid opponent when playing Favor or Cat Pair
   useEffect(() => {
@@ -682,6 +734,7 @@ export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onA
 
   const handleDrawTop = async () => {
     if (!isMyTurn) return;
+    playCardFlip();
     await updateRoomPublic(room.code, (current) => {
       if (!current?.game || current.game.phase !== 'playing' || current.game.turnUid !== uid) {
         return current;
@@ -690,11 +743,12 @@ export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onA
     });
   };
 
-  const handlePlaySelectedCard = async () => {
+  const handlePlaySelectedCard = async (overrideTargetUid = null) => {
     if (!isMyTurn || selectedIdx === null || !selectedCard) return;
+    playCardFlip();
     const idxToPlay = selectedIdx;
     const cardType = selectedCard;
-    const chosenTarget = targetUid;
+    const chosenTarget = overrideTargetUid || targetUid;
     setSelectedIdx(null);
 
     await updateRoomPublic(room.code, (current) => {
@@ -1021,116 +1075,151 @@ export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onA
         })}
       </div>
 
-      {/* LIVE NOPE! / YUP! REACTION WINDOW */}
-      {game.phase === 'nope_window' && pa && (
-        <div className={`ec-nope-banner ${isActionCancelled ? 'is-cancelled' : ''}`}>
-          <span className={`pill ${isActionCancelled ? 'pill-danger' : 'pill-warm'}`}>
-            {pa.nopeCount === 0
-              ? '⏳ Chance to NOPE!'
-              : isActionCancelled
-              ? `🚫 NOPED ×${pa.nopeCount} — Action Cancelled!`
-              : `✅ YUP! (Noped ×${pa.nopeCount}) — Action Back ON!`}
-          </span>
-
-          <div className="display-title">
-            <strong>{nameOf(pa.by)}</strong> played{' '}
-            <strong>
-              {pa.isPair ? `2× ${EC_CARD_META[pa.cardType]?.name}` : EC_CARD_META[pa.cardType]?.name}
-            </strong>
-            {pa.targetUid ? ` → ${nameOf(pa.targetUid)}` : ''}
-          </div>
-
-          {pa.lastNoperUid && (
-            <p className="muted-tiny">
-              Last counter: <strong>{nameOf(pa.lastNoperUid)}</strong> played{' '}
-              <strong>{isActionCancelled ? 'NOPE!' : 'YUP!'}</strong>
-            </p>
-          )}
-
-          <div className="ec-nope-timer-bar" aria-label="Nope countdown">
-            <div
-              className="ec-nope-timer-fill"
-              style={{ width: `${Math.min(100, (nopeMsLeft / NOPE_WINDOW_MS) * 100)}%` }}
-            />
-          </div>
-
-          <div className="summary-actions">
-            {canINopeNow && (
-              <button type="button" className="btn btn-primary" onClick={handlePlayNope}>
-                {isActionCancelled
-                  ? `✅ Play YUP! (${myNopeCount} left)`
-                  : `🚫 Play NOPE! (${myNopeCount} left)`}
-              </button>
-            )}
-            {amIAlive && !iPassedNope && (
-              <button type="button" className="btn btn-secondary" onClick={handlePassNope}>
-                {isActionCancelled ? 'Keep Cancelled ✓' : 'Allow ✓'}
-              </button>
-            )}
-            {amIAlive && iPassedNope && (
-              <span className="muted-tiny">
-                Ready ({paPassed.length}/{alivePlayers.length}) ·{' '}
-                {Math.ceil(nopeMsLeft / 1000)}s
-              </span>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* CENTER TABLE: DRAW DECK + LAST DISCARD */}
+      {/* CENTER TABLE: DRAW DECK + LAST DISCARD (+ Anchored Nope! & See Future Popups at Draw Deck Y) */}
       {game.phase !== 'finished' && (
-        <div className="ec-table-center">
-          <div className="ec-deck-box">
-            <div className="pile-deck-stack" aria-hidden="true">
-              <span className="pile-stack-layer is-back" />
-              <span className="pile-stack-layer is-mid" />
-              <ExplodingCatCardArt type="BACK" />
-              <span className="pile-count-badge">{deck.length}</span>
+        <div className="ec-table-wrap">
+          <div className="ec-table-center">
+            <div className="ec-deck-box">
+              <div className="pile-deck-stack" aria-hidden="true">
+                <span className="pile-stack-layer is-back" />
+                <span className="pile-stack-layer is-mid" />
+                <ExplodingCatCardArt type="BACK" />
+                <span className="pile-count-badge">{deck.length}</span>
+              </div>
+              <div className="ec-deck-info">
+                <div className="display-title pile-title">Draw Deck ({deck.length})</div>
+                <p className="muted-tiny">
+                  {bombsInDeck} Exploding Cat{bombsInDeck === 1 ? '' : 's'} inside ·{' '}
+                  <strong>{bombRiskPct}%</strong> chance on next draw
+                </p>
+                {isMyTurn && (
+                  <button type="button" className="btn btn-primary" onClick={handleDrawTop}>
+                    Draw Card to End Turn
+                    {(game.turnsRemaining || 1) > 1 ? ` (${game.turnsRemaining} left)` : ''}
+                  </button>
+                )}
+              </div>
             </div>
-            <div className="ec-deck-info">
-              <div className="display-title pile-title">Draw Deck ({deck.length})</div>
-              <p className="muted-tiny">
-                {bombsInDeck} Exploding Cat{bombsInDeck === 1 ? '' : 's'} inside ·{' '}
-                <strong>{bombRiskPct}%</strong> chance on next draw
-              </p>
-              {isMyTurn && (
-                <button type="button" className="btn btn-primary" onClick={handleDrawTop}>
-                  Draw Card to End Turn
-                  {(game.turnsRemaining || 1) > 1 ? ` (${game.turnsRemaining} left)` : ''}
-                </button>
+
+            <div className="ec-discard-box">
+              <span className="muted-tiny">Last Played</span>
+              {topDiscard ? (
+                <div className="ec-discard-preview">
+                  <ExplodingCatCardArt type={topDiscard} />
+                  <strong>{EC_CARD_META[topDiscard]?.name || topDiscard}</strong>
+                </div>
+              ) : (
+                <span className="muted-tiny">No cards played yet</span>
               )}
             </div>
           </div>
 
-          <div className="ec-discard-box">
-            <span className="muted-tiny">Last Played</span>
-            {topDiscard ? (
-              <div className="ec-discard-preview">
-                <ExplodingCatCardArt type={topDiscard} />
-                <strong>{EC_CARD_META[topDiscard]?.name || topDiscard}</strong>
+          {/* FLOATING COMPACT NOPE! / YUP! POPUP (Centered on Draw Deck, no dark backdrop) */}
+          {game.phase === 'nope_window' && pa && (
+            <div
+              className={`ec-float-popup is-nope ${isActionCancelled ? 'is-cancelled' : ''}`}
+              role="dialog"
+              aria-label="Nope reaction window"
+            >
+              <div className="ec-float-head">
+                <span className={`pill ${isActionCancelled ? 'pill-danger' : 'pill-warm'}`}>
+                  {pa.nopeCount === 0
+                    ? '⏳ Chance to NOPE!'
+                    : isActionCancelled
+                    ? `🚫 NOPED ×${pa.nopeCount} — Cancelled!`
+                    : `✅ YUP! (×${pa.nopeCount}) — Back ON!`}
+                </span>
+                <span className="ec-float-timer-num">{Math.ceil(nopeMsLeft / 1000)}s</span>
               </div>
-            ) : (
-              <span className="muted-tiny">No cards played yet</span>
-            )}
-          </div>
-        </div>
-      )}
 
-      {/* PRIVATE SEE-THE-FUTURE PEEK */}
-      {game.peekInfo && game.peekInfo.viewerUid === uid && game.phase === 'playing' && (
-        <div className="notice-strip is-accent stack-sm">
-          <strong>
-            🔮 See the Future (Private — Top {normalizeList(game.peekInfo.cards).length} Cards):
-          </strong>
-          <div className="ec-peek-row">
-            {normalizeList(game.peekInfo.cards).map((c, idx) => (
-              <div key={`${c}-${idx}`} className="ec-peek-chip">
-                <span className="muted-tiny">#{idx + 1}</span>
-                <ExplodingCatCardArt type={c} />
-                <strong>{EC_CARD_META[c]?.name || c}</strong>
+              <div className="ec-float-title">
+                <strong>{nameOf(pa.by)}</strong> played{' '}
+                <strong>
+                  {pa.isPair
+                    ? `2× ${EC_CARD_META[pa.cardType]?.name}`
+                    : EC_CARD_META[pa.cardType]?.name}
+                </strong>
+                {pa.targetUid ? ` → ${nameOf(pa.targetUid)}` : ''}
               </div>
-            ))}
-          </div>
+
+              {pa.lastNoperUid && (
+                <div className="ec-float-sub">
+                  Last counter: <strong>{nameOf(pa.lastNoperUid)}</strong> played{' '}
+                  <strong>{isActionCancelled ? 'NOPE!' : 'YUP!'}</strong>
+                </div>
+              )}
+
+              <div className="ec-nope-timer-bar" aria-label="Nope countdown">
+                <div
+                  className="ec-nope-timer-fill"
+                  style={{ width: `${Math.min(100, (nopeMsLeft / NOPE_WINDOW_MS) * 100)}%` }}
+                />
+              </div>
+
+              <div className="ec-float-actions">
+                {canINopeNow && (
+                  <button type="button" className="btn btn-primary btn-sm" onClick={handlePlayNope}>
+                    {isActionCancelled
+                      ? `✅ Play YUP! (${myNopeCount})`
+                      : `🚫 Play NOPE! (${myNopeCount})`}
+                  </button>
+                )}
+                {amIAlive && !iPassedNope && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={handlePassNope}
+                  >
+                    {isActionCancelled ? 'Keep Cancelled ✓' : 'Allow ✓'}
+                  </button>
+                )}
+                {amIAlive && iPassedNope && (
+                  <span className="ec-float-sub">
+                    Ready ({paPassed.length}/{alivePlayers.length})
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* FLOATING COMPACT SEE-THE-FUTURE POPUP (Centered on Draw Deck, no dark backdrop) */}
+          {(() => {
+            if (!game.peekInfo || game.peekInfo.viewerUid !== uid || game.phase !== 'playing') {
+              return null;
+            }
+            const peekCards = normalizeList(game.peekInfo.cards);
+            const peekSig = `${game.matchId}-${deck.length}-${peekCards.join(',')}`;
+            if (peekDismissedSig === peekSig) return null;
+            return (
+              <div className="ec-float-popup is-future" role="dialog" aria-label="See the Future peek">
+                <div className="ec-float-head">
+                  <span className="pill pill-warm">🔮 See the Future (Only You)</span>
+                  <button
+                    type="button"
+                    className="ec-menu-x"
+                    onClick={() => setPeekDismissedSig(peekSig)}
+                    aria-label="Hide peek popup"
+                  >
+                    ✕
+                  </button>
+                </div>
+                <div className="ec-float-peek-row">
+                  {peekCards.map((c, idx) => (
+                    <div
+                      key={`${c}-${idx}`}
+                      className={`ec-float-peek-card ${c === 'BOMB' ? 'is-bomb' : ''}`}
+                    >
+                      <span className="ec-float-peek-rank">
+                        {idx === 0 ? '#1 Next' : `#${idx + 1}`}
+                      </span>
+                      <ExplodingCatCardArt type={c} />
+                      <strong>{EC_CARD_META[c]?.name || c}</strong>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
 
@@ -1290,164 +1379,182 @@ export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onA
                     kind: 'action',
                   };
                   const isSelected = selectedIdx === origIdx;
+                  const isInfoOpen = infoIdx === origIdx;
                   const sameCount =
                     meta.kind === 'cat' ? myHand.filter((c) => c === cardKey).length : 0;
                   const pairReady = meta.kind === 'cat' && sameCount >= 2;
-                  const clickable =
-                    isMyFavorToGive ||
-                    isMyTurn ||
-                    (game.phase === 'nope_window' && cardKey === 'NOPE' && canINopeNow);
+                  const clickable = amIAlive && game.phase !== 'finished';
 
                   const handleCardActivate = () => {
                     if (!clickable) return;
-                    if (isMyFavorToGive) {
-                      handleGiveFavorCard(origIdx);
-                    } else if (
-                      game.phase === 'nope_window' &&
-                      cardKey === 'NOPE' &&
-                      canINopeNow
-                    ) {
-                      handlePlayNope();
-                    } else if (isMyTurn) {
-                      setSelectedIdx(isSelected ? null : origIdx);
-                    }
+                    setInfoIdx(null);
+                    setSelectedIdx(isSelected ? null : origIdx);
                   };
+
+                  const cardNeedsTarget =
+                    cardKey === 'FAVOR' || (meta.kind === 'cat' && pairReady);
 
                   return (
                     <div
                       key={`${cardKey}-${origIdx}`}
-                      role={clickable ? 'button' : undefined}
-                      tabIndex={clickable ? 0 : undefined}
-                      aria-disabled={!clickable}
-                      onClick={handleCardActivate}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          handleCardActivate();
-                        }
-                      }}
-                      className={[
-                        'ec-card',
-                        `is-kind-${meta.kind}`,
-                        `is-tone-${meta.tone || meta.kind}`,
-                        isSelected ? 'is-selected' : '',
-                        pairReady ? 'is-pair-ready' : '',
-                        !clickable ? 'is-disabled' : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' ')}
+                      className={`ec-card-slot ${isSelected || isInfoOpen ? 'is-menu-open' : ''}`}
                     >
-                      <span className="ec-card-ribbon">{meta.tag}</span>
-                      <button
-                        type="button"
-                        className="mini-info-btn ec-card-info"
-                        title={`What does ${meta.name} do?`}
-                        aria-label={`Explain ${meta.name}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onInspectWord?.({
-                            word: meta.name,
-                            level: meta.tag,
-                            def: meta.short,
-                            example:
-                              meta.kind === 'cat'
-                                ? 'Hold 2 matching cards of this cat breed, then select either one on your turn to steal a random card from any opponent!'
-                                : cardKey === 'NOPE'
-                                ? 'Play during the 5-second window after someone plays an action card. Play a 2nd Nope! on top of a Nope! to turn it into a Yup!'
-                                : cardKey === 'DEFUSE'
-                                ? 'Keep this safe in your hand — it triggers automatically if you draw an Exploding Cat and lets you choose where to hide it back in the deck.'
-                                : '',
-                          });
+                      {/* Compact floating info bubble anchored right on the card */}
+                      {isInfoOpen && (
+                        <div
+                          className="ec-card-menu is-info-bubble"
+                          role="tooltip"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="ec-menu-head">
+                            <span>? {meta.name}</span>
+                            <button
+                              type="button"
+                              className="ec-menu-x"
+                              onClick={() => setInfoIdx(null)}
+                              aria-label="Close info"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                          <div className="ec-info-bubble-text">{meta.short}</div>
+                        </div>
+                      )}
+
+                      {/* Compact floating right-click-style menu anchored right on the card */}
+                      {isSelected && (
+                        <div
+                          className="ec-card-menu"
+                          role="menu"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="ec-menu-head">
+                            <span>{meta.name}</span>
+                            <button
+                              type="button"
+                              className="ec-menu-x"
+                              onClick={() => setSelectedIdx(null)}
+                              aria-label="Close menu"
+                            >
+                              ✕
+                            </button>
+                          </div>
+
+                          {isMyFavorToGive ? (
+                            <button
+                              type="button"
+                              className="ec-menu-item is-primary"
+                              onClick={() => {
+                                const idxToGive = origIdx;
+                                setSelectedIdx(null);
+                                handleGiveFavorCard(idxToGive);
+                              }}
+                            >
+                              🎁 Give to {nameOf(game.pendingFavor?.requesterUid)}
+                            </button>
+                          ) : game.phase === 'nope_window' && cardKey === 'NOPE' && canINopeNow ? (
+                            <button
+                              type="button"
+                              className="ec-menu-item is-primary"
+                              onClick={() => {
+                                setSelectedIdx(null);
+                                handlePlayNope();
+                              }}
+                            >
+                              🚫 {isActionCancelled ? 'Play NOPE (Yup!)' : 'Play NOPE!'}
+                            </button>
+                          ) : !isMyTurn ? (
+                            <div className="ec-menu-hint">Wait for your turn</div>
+                          ) : cardKey === 'DEFUSE' ? (
+                            <div className="ec-menu-hint">Auto-saves on Bomb</div>
+                          ) : cardKey === 'NOPE' ? (
+                            <div className="ec-menu-hint">Play during 5.5s reaction</div>
+                          ) : meta.kind === 'cat' && !pairReady ? (
+                            <div className="ec-menu-hint">Need 2 matching to steal</div>
+                          ) : cardNeedsTarget ? (
+                            stealableOpponents.length === 0 ? (
+                              <div className="ec-menu-hint">No opponent cards to take</div>
+                            ) : (
+                              <>
+                                <div className="ec-menu-sub">
+                                  {cardKey === 'FAVOR' ? 'Ask Favor from:' : '2× Steal from:'}
+                                </div>
+                                {stealableOpponents.map((pid) => (
+                                  <button
+                                    key={pid}
+                                    type="button"
+                                    className="ec-menu-item is-primary"
+                                    onClick={() => handlePlaySelectedCard(pid)}
+                                  >
+                                    ▶ {nameOf(pid)} ({normalizeList(game.hands?.[pid]).length})
+                                  </button>
+                                ))}
+                              </>
+                            )
+                          ) : (
+                            <button
+                              type="button"
+                              className="ec-menu-item is-primary"
+                              onClick={() => handlePlaySelectedCard()}
+                            >
+                              ▶ Play {meta.name}
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      <div
+                        role={clickable ? 'button' : undefined}
+                        tabIndex={clickable ? 0 : undefined}
+                        aria-disabled={!clickable}
+                        onClick={handleCardActivate}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleCardActivate();
+                          }
                         }}
+                        className={[
+                          'ec-card',
+                          `is-kind-${meta.kind}`,
+                          `is-tone-${meta.tone || meta.kind}`,
+                          isSelected ? 'is-selected' : '',
+                          pairReady ? 'is-pair-ready' : '',
+                          !clickable ? 'is-disabled' : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' ')}
                       >
-                        ?
-                      </button>
-                      <div className="ec-card-body">
-                        <ExplodingCatCardArt type={cardKey} />
-                        <span className="ec-card-name">{meta.name}</span>
-                        {meta.kind === 'cat' ? (
-                          <span className={`ec-pair-pill ${pairReady ? 'is-ready' : ''}`}>
-                            {pairReady ? `✓ Pair (${sameCount})` : `${sameCount} / 2 to steal`}
-                          </span>
-                        ) : (
-                          <span className="ec-card-mini">{meta.mini}</span>
-                        )}
+                        <span className="ec-card-ribbon">{meta.tag}</span>
+                        <button
+                          type="button"
+                          className="mini-info-btn ec-card-info"
+                          title={`What does ${meta.name} do?`}
+                          aria-label={`Explain ${meta.name}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedIdx(null);
+                            setInfoIdx(isInfoOpen ? null : origIdx);
+                          }}
+                        >
+                          ?
+                        </button>
+                        <div className="ec-card-body">
+                          <ExplodingCatCardArt type={cardKey} />
+                          <span className="ec-card-name">{meta.name}</span>
+                          {meta.kind === 'cat' ? (
+                            <span className={`ec-pair-pill ${pairReady ? 'is-ready' : ''}`}>
+                              {pairReady ? `✓ Pair (${sameCount})` : `${sameCount} / 2 to steal`}
+                            </span>
+                          ) : (
+                            <span className="ec-card-mini">{meta.mini}</span>
+                          )}
+                        </div>
                       </div>
                     </div>
                   );
                 })}
             </div>
-
-            {/* SELECTED CARD ACTION PANEL */}
-            {isMyTurn && selectedCard && selectedMeta && (
-              <div className="action-panel">
-                <div className="secret-word-top">
-                  <strong>{selectedMeta.name}</strong>
-                  <span className="muted-tiny">{selectedMeta.short}</span>
-                </div>
-
-                {selectedCard === 'DEFUSE' ? (
-                  <p className="muted-tiny">
-                    Hold onto your <strong>Defuse</strong> — it triggers automatically if you draw
-                    an Exploding Cat!
-                  </p>
-                ) : selectedCard === 'NOPE' ? (
-                  <p className="muted-tiny">
-                    Hold onto your <strong>Nope!</strong> — play it anytime during the 5-second
-                    window when another player plays an action card (or to turn a Nope into a Yup!).
-                  </p>
-                ) : selectedMeta.kind === 'cat' && !canPlayCatPair ? (
-                  <p className="muted-tiny">
-                    Collect a <strong>2nd {selectedMeta.name}</strong> to play them as a pair and
-                    steal a random card from any player!
-                  </p>
-                ) : (selectedCard === 'FAVOR' || canPlayCatPair) &&
-                  stealableOpponents.length === 0 ? (
-                  <p className="muted-tiny">No opponents have any cards to take right now.</p>
-                ) : (
-                  <div className="stack-sm">
-                    {(selectedCard === 'FAVOR' || canPlayCatPair) && (
-                      <div className="sub-actions">
-                        <span className="muted-tiny">Choose player:</span>
-                        {stealableOpponents.map((pid) => (
-                          <button
-                            key={pid}
-                            type="button"
-                            className={`btn btn-sm ${
-                              targetUid === pid ? 'btn-primary' : 'btn-secondary'
-                            }`}
-                            onClick={() => setTargetUid(pid)}
-                          >
-                            {nameOf(pid)} ({normalizeList(game.hands?.[pid]).length})
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    <div className="summary-actions">
-                      <button
-                        type="button"
-                        className="btn btn-primary"
-                        disabled={!canPlaySelectedNow}
-                        onClick={handlePlaySelectedCard}
-                      >
-                        {canPlayCatPair
-                          ? `Play 2× ${selectedMeta.name} & Steal from ${nameOf(targetUid)}`
-                          : selectedCard === 'FAVOR'
-                          ? `Ask ${nameOf(targetUid)} for a Favor`
-                          : `Play ${selectedMeta.name}`}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={() => setSelectedIdx(null)}
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
           </div>
         )
       )}

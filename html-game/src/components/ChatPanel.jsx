@@ -1,16 +1,25 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { playChatPing } from '../lib/soundFx';
 
 export function ChatPanel({ messages, myUid, onSend, onTypingChange, compact = false }) {
   const [draft, setDraft] = useState('');
   const listRef = useRef(null);
 
-  const lastMsgId = messages[messages.length - 1]?.id || '';
+  const lastMsg = messages[messages.length - 1] || null;
+  const lastMsgId = lastMsg?.id || '';
+  const prevMsgIdRef = useRef(lastMsgId);
 
   useEffect(() => {
     if (listRef.current) {
       listRef.current.scrollTop = listRef.current.scrollHeight;
     }
-  }, [messages.length, lastMsgId]);
+    if (lastMsgId && prevMsgIdRef.current && lastMsgId !== prevMsgIdRef.current) {
+      if (lastMsg && !lastMsg.system && lastMsg.uid !== myUid) {
+        playChatPing();
+      }
+    }
+    prevMsgIdRef.current = lastMsgId;
+  }, [messages.length, lastMsgId, lastMsg, myUid]);
 
   const handleSubmit = (e) => {
     e.preventDefault();

@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { mergeWordsIntoWordbook, promoteSpectators, updateRoomPublic } from '../lib/roomStore';
 import { pickFreshOne } from '../lib/freshPicker';
 import { LiarsCardArt, MysteryCupArt } from '../components/TabletopArt';
+import { playBomb, playCardFlip, playDefuse, playNope, playVictory } from '../lib/soundFx';
 
 const TABLE_SUITS = ['KING', 'QUEEN', 'ACE'];
 const CARD_META = {
@@ -227,10 +228,25 @@ export function LiarsTavernGame({ room, uid, onExitToLobby, onActivity }) {
     });
   };
 
+  const prevPhaseRef = useRef(game.phase);
+  useEffect(() => {
+    if (game.phase !== prevPhaseRef.current) {
+      if (game.phase === 'drink') playNope();
+      else if (game.phase === 'survived') playDefuse();
+      else if (game.phase === 'eliminated_continue') playBomb();
+      else if (game.phase === 'finished') {
+        playBomb();
+        setTimeout(() => playVictory(), 320);
+      }
+      prevPhaseRef.current = game.phase;
+    }
+  }, [game.phase]);
+
   const handlePlayCards = async () => {
     if (!isMyTurn || mustCallLiar || selectedIndices.length < 1 || selectedIndices.length > 3) {
       return;
     }
+    playCardFlip();
     const chosenIndices = [...selectedIndices].sort((a, b) => a - b);
     setSelectedIndices([]);
 

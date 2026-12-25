@@ -1,16 +1,20 @@
 :root {
   color-scheme: only light;
-  --bg: #dfd0b4;
-  --bg-glow: radial-gradient(circle at 50% 0%, #eadec7 0%, #d5c19e 100%);
-  --surface: #f4ead5;
-  --surface-raised: #faf2e2;
-  --surface-soft: #e7d9be;
-  --wood-dark: #3a2a1e;
-  --wood-mid: #4d3828;
-  --ink: #2a1e14;
-  --muted: #6c563f;
-  --border: #bfa57e;
-  --border-soft: #d3be9d;
+  --bg: #c6d4c3;
+  --bg-glow: radial-gradient(circle at 50% 0%, #d6e4d3 0%, #b8c6b5 100%);
+  --surface: #e4ece1;
+  --surface-raised: #f0f6ed;
+  --surface-soft: #d8e2d5;
+  --header-top: #253d31;
+  --header-bot: #192b22;
+  --felt-top: #2b4739;
+  --felt-bot: #1a2e24;
+  --wood-dark: #25362c;
+  --wood-mid: #354c3e;
+  --ink: #1f2b24;
+  --muted: #506055;
+  --border: #9eb09b;
+  --border-soft: #b8c6b5;
   --accent: #9b3333;
   --accent-hover: #b13d3d;
   --accent-deep: #681e1e;
@@ -87,7 +91,7 @@ option {
   flex-direction: column;
 }
 
-/* Carved Oak Tavern Top Bar */
+/* Botanical Emerald & Brass Café Top Bar */
 .topbar {
   position: sticky;
   top: 0;
@@ -97,10 +101,10 @@ option {
   justify-content: space-between;
   gap: 12px;
   padding: 12px 24px;
-  background: linear-gradient(180deg, #433022 0%, #332419 100%);
+  background: linear-gradient(180deg, var(--header-top, #253d31) 0%, var(--header-bot, #192b22) 100%);
   color: #f6ead4;
-  border-bottom: 2px solid #7d5d38;
-  box-shadow: 0 4px 14px rgba(32, 20, 10, 0.22);
+  border-bottom: 2px solid #b58c42;
+  box-shadow: 0 4px 14px rgba(16, 30, 22, 0.24);
 }
 
 .topbar .btn-ghost {
@@ -742,18 +746,62 @@ option {
   gap: 2px;
   padding: 13px 16px;
   border-radius: var(--radius-md);
-  background: rgba(244, 234, 213, 0.8);
-  border: 1px solid var(--border);
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  box-shadow: var(--shadow-sm);
   font-size: 14px;
 }
 
-.highlight-item span {
-  color: var(--muted);
-  font-size: 13px;
+.home-art-triptych {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.home-art-frame {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  border: 2px solid #9e7840;
+  background: #1a120c;
+  box-shadow: 0 6px 16px rgba(38, 22, 10, 0.24);
+  transition: transform 160ms ease, border-color 160ms ease;
+}
+
+.home-art-frame:hover {
+  transform: translateY(-2px);
+  border-color: #d9a64c;
+}
+
+.home-art-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.home-art-frame span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 14px 8px 5px;
+  background: linear-gradient(180deg, transparent 0%, rgba(18, 12, 8, 0.88) 100%);
+  color: #f9edd4;
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-align: center;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
 }
 
 .entry-card {
   padding: 26px;
+  border-top: 3px solid var(--gold);
+  box-shadow: 0 12px 30px rgba(48, 30, 14, 0.16), inset 0 1px 0 rgba(255, 250, 238, 0.85);
 }
 
 .field-group {
@@ -5481,4 +5529,1206 @@ option {
   border-color: #fff0b8;
   color: #241605;
   box-shadow: 0 0 16px rgba(240, 196, 92, 0.6), 0 3px 8px rgba(0, 0, 0, 0.5);
+}
+
+/* Chapter 2 Signature: Rotating Brass Gear Wheels */
+.esc-gear-dial-mini,
+.esc-gear-dial-big {
+  border-radius: 50%;
+  border: 3px dashed #d4a34c;
+  background: radial-gradient(circle at 35% 30%, #c99232 0%, #6e4a12 75%);
+  display: grid;
+  place-items: center;
+  margin: 2px auto;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.5), 0 3px 8px rgba(0, 0, 0, 0.45);
+}
+
+.esc-gear-dial-mini {
+  width: 38px;
+  height: 38px;
+}
+
+.esc-gear-dial-big {
+  width: 52px;
+  height: 52px;
+}
+
+.esc-gear-pointer {
+  color: #fff5cf;
+  font-size: 13px;
+  transform: translateY(-7px);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+
+.esc-gear-wheel-btn {
+  padding: 10px 6px;
+  border-radius: 12px;
+  border: 2px solid #7d5f32;
+  background: linear-gradient(180deg, #33251a 0%, #1e1610 100%);
+  color: #f6ead4;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  transition: transform 110ms ease, border-color 140ms ease;
+}
+
+.esc-gear-wheel-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: #f0ca72;
+}
+
+.esc-gear-wheel-btn.is-locked-on {
+  border-color: #4db87a;
+  background: linear-gradient(180deg, #213d2c 0%, #16291d 100%);
+}
+
+/* Chapter 3 Signature: Color Laser Crystals & 3-Wire Security Disarm */
+.esc-crystal-orb {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  margin: 4px auto;
+  border: 2px solid rgba(255, 255, 255, 0.65);
+}
+
+.esc-crystal-orb.is-large {
+  width: 34px;
+  height: 34px;
+}
+
+.esc-laser-btn {
+  padding: 12px 6px;
+  border-radius: 12px;
+  border: 2px solid #596570;
+  background: linear-gradient(180deg, #2a2f36 0%, #191d22 100%);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  transition: transform 110ms ease, border-color 140ms ease;
+}
+
+.esc-laser-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: #e6c67a;
+}
+
+.esc-wire-clue-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.esc-wire-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1.5px solid #8a6936;
+  background: rgba(16, 11, 8, 0.72);
+  color: #f6ead4;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.esc-wire-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.esc-wire-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #14181c;
+  border: 1.5px solid #4e5861;
+}
+
+.esc-wire-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1.5px solid #5c6670;
+  background: linear-gradient(180deg, #2b3138 0%, #1c2025 100%);
+  color: #f5ebd6;
+  cursor: pointer;
+  font-size: 13px;
+  transition: transform 110ms ease, border-color 140ms ease;
+}
+
+.esc-wire-btn:hover:not(:disabled) {
+  transform: translateX(3px);
+  border-color: #f0ca72;
+}
+
+.esc-wire-btn.is-cut {
+  opacity: 0.55;
+  cursor: default;
+  border-style: dashed;
+}
+
+.esc-wire-cable {
+  width: 44px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.5);
+}
+
+/* Shared Discovery Log + Team Clue Notes 2-Column Strip */
+.esc-bottom-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.esc-notes-box {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.esc-notes-form {
+  display: flex;
+  gap: 6px;
+}
+
+.esc-note-input {
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.esc-notes-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.esc-note-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: var(--gold-soft);
+  border: 1px solid #c99a3e;
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.esc-note-del {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0 2px;
+}
+
+.esc-note-del:hover {
+  color: var(--danger);
+}
+
+@media (max-width: 780px) {
+  .esc-bottom-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   SITE-WIDE COHESIVE TABLETOP BRASS & EMBOSSED PARCHMENT POLISH
+   ========================================================================== */
+.highlight-item span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.featured-game-card {
+  border-top: 3px solid var(--gold);
+  background: linear-gradient(180deg, var(--surface-raised) 0%, var(--surface) 100%);
+  transition: transform 150ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.featured-game-card:hover {
+  border-color: var(--gold);
+  box-shadow: 0 12px 28px rgba(48, 30, 14, 0.16);
+}
+
+.game-tile {
+  position: relative;
+  overflow: hidden;
+  border-top: 2.5px solid var(--border);
+  background: linear-gradient(180deg, var(--surface-raised) 0%, var(--surface) 100%);
+  transition: transform 150ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.game-tile:hover:not(.is-2p-locked) {
+  transform: translateY(-3px);
+  border-color: var(--gold);
+  box-shadow: 0 12px 24px rgba(48, 30, 14, 0.16);
+}
+
+.game-tile.has-cover-banner {
+  border-top-color: var(--gold);
+}
+
+.game-tile-banner {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  height: 62px;
+  margin: -16px -16px 6px;
+  background: #16100c;
+  border-bottom: 1.5px solid var(--gold);
+  overflow: hidden;
+}
+
+.game-tile-banner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.lobby-strip {
+  border-left: 4px solid var(--gold);
+}
+
+.chat-panel {
+  border-top: 3px solid var(--gold);
+}
+
+.modal-card:not(.esc-modal-card) {
+  border-top: 3px solid var(--gold);
+}
+
+[data-theme='dark'] .entry-card {
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.5);
+}
+
+[data-theme='dark'] .featured-game-card:hover,
+[data-theme='dark'] .game-tile:hover:not(.is-2p-locked) {
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.52);
+}
+
+@media (max-width: 600px) {
+  .home-art-triptych {
+    gap: 6px;
+  }
+
+  .home-art-frame span {
+    font-size: 9px;
+    padding: 10px 4px 4px;
+  }
+}
+
+/* ==========================================================================
+   BLACK & WHITE / MONOCHROME / HIGH-CONTRAST ACCESSIBILITY POLISH
+   Color-independent corner symbols for Word Duel & Word Grid +
+   Full @media (forced-colors: active) support for Windows/Firefox High Contrast
+   ========================================================================== */
+
+/* Word Duel: subtle corner state markers + border styles readable in B&W */
+.letter-tile {
+  position: relative;
+}
+
+.letter-tile.is-correct::after,
+.letter-tile.is-present::after {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 1;
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+.letter-tile.is-sm.is-correct::after,
+.letter-tile.is-sm.is-present::after {
+  font-size: 7.5px;
+  top: 1px;
+  right: 2px;
+}
+
+.letter-tile.is-correct::after {
+  content: '✓';
+}
+
+.letter-tile.is-present {
+  border-style: dashed;
+  border-width: 2px;
+}
+
+.letter-tile.is-present::after {
+  content: '↔';
+}
+
+.letter-tile.is-absent {
+  border-style: dotted;
+}
+
+.kb-key.is-present {
+  border-style: dashed;
+  border-width: 1.5px;
+}
+
+.kb-key.is-absent {
+  text-decoration: line-through;
+}
+
+/* Word Grid (2P Co-op & 4P 2v2): crisp corner team/role symbols readable in B&W */
+.wg-color-tile.solid-secret-green::before,
+.wg-color-tile.solid-found::before,
+.wg-color-tile.solid-secret-trap::before,
+.wg-color-tile.solid-trap::before,
+.wg-team-tile.is-spy-red::before,
+.wg-team-tile.is-rev-red::before,
+.wg-team-tile.is-spy-blue::before,
+.wg-team-tile.is-rev-blue::before,
+.wg-team-tile.is-spy-assassin::before,
+.wg-team-tile.is-rev-assassin::before {
+  position: absolute;
+  top: 5px;
+  left: 7px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.wg-color-tile.solid-secret-green::before,
+.wg-color-tile.solid-found::before {
+  content: '✓';
+}
+
+.wg-color-tile.solid-secret-trap::before,
+.wg-color-tile.solid-trap::before,
+.wg-team-tile.is-spy-assassin::before,
+.wg-team-tile.is-rev-assassin::before {
+  content: '☠';
+}
+
+.wg-team-tile.is-spy-red::before,
+.wg-team-tile.is-rev-red::before {
+  content: '★';
+}
+
+.wg-team-tile.is-spy-blue::before,
+.wg-team-tile.is-rev-blue::before {
+  content: '◆';
+}
+
+/* Forced Colors / Windows High Contrast / Firefox "Always Override Colors" */
+@media (forced-colors: active) {
+  .card,
+  .modal-card,
+  .topbar,
+  .presence-bar,
+  .presence-multi-bar,
+  .chat-panel,
+  .rules-box,
+  .victory-banner,
+  .ec-nope-banner,
+  .ec-seat-card,
+  .esc-inventory-bar,
+  .esc-log-box,
+  .esc-notes-box,
+  .esc-clue-card,
+  .esc-hatch-box,
+  .esc-safe-chassis {
+    border: 2px solid CanvasText !important;
+    box-shadow: none !important;
+  }
+
+  .btn,
+  .icon-btn,
+  .theme-toggle-btn,
+  .seg-btn,
+  .room-pill-mini,
+  .esc-key-btn,
+  .esc-breaker-switch,
+  .esc-gear-wheel-btn,
+  .esc-laser-btn,
+  .esc-wire-btn,
+  .esc-seal-medallion,
+  .esc-dock-send,
+  .esc-dock-action-btn,
+  .esc-modal-close {
+    border: 2px solid ButtonText !important;
+    color: ButtonText !important;
+    box-shadow: none !important;
+  }
+
+  .btn-primary,
+  .esc-seal-medallion.is-active,
+  .esc-breaker-switch.is-on,
+  .esc-map-card.is-selected,
+  .ec-card.is-selected,
+  .liar-card.is-selected,
+  .play-card.is-selected {
+    outline: 3px solid Highlight !important;
+    outline-offset: 2px;
+  }
+
+  .pill,
+  .ec-card,
+  .liar-card,
+  .play-card,
+  .wg-tile,
+  .letter-tile,
+  .kb-key,
+  .gw-tile,
+  .esc-symbol-dial,
+  .esc-symbol-badge,
+  .esc-note-chip {
+    border: 2px solid CanvasText !important;
+  }
+
+  .ec-card.is-kind-cat {
+    border-style: dashed !important;
+  }
+
+  .esc-spot-btn {
+    border: 2px dashed Highlight !important;
+  }
+
+  .esc-spot-pill {
+    opacity: 1 !important;
+    border: 1.5px solid CanvasText !important;
+  }
+
+  .ec-nope-timer-bar,
+  .compare-lane,
+  .lane-rail {
+    border: 1.5px solid CanvasText !important;
+  }
+
+  .ec-nope-timer-fill,
+  .lane-dot {
+    background: Highlight !important;
+    forced-color-adjust: none;
+  }
+
+  /* Keep painted room photos & card illustrations crisp against black/white high-contrast Canvas */
+  .esc-room-photo,
+  .esc-dock-img,
+  .esc-map-img,
+  .home-art-frame img,
+  .game-tile-banner img {
+    forced-color-adjust: none;
+  }
+
+  .ec-card-svg,
+  .game-emblem-svg,
+  .esc-clock-svg {
+    forced-color-adjust: none;
+    background: #fbf4e4;
+    border-radius: 8px;
+    padding: 2px;
+  }
+}
+
+/* ==========================================================================
+   ARTISAN TABLETOP STAGE UPGRADE ACROSS ALL GAMES
+   Cohesive carved-oak headers, felt card mats, brass trims & tactile depth
+   ========================================================================== */
+
+/* 1. Unified Carved-Oak & Brass Game Stage Header */
+.game-stage {
+  border-top: 3px solid var(--gold);
+  overflow: visible;
+}
+
+.calm-stage-bar {
+  margin: -24px -26px 0;
+  padding: 13px 22px;
+  border-radius: 13px 13px 0 0;
+  background: linear-gradient(180deg, var(--header-top, #263f32) 0%, var(--header-bot, #1b2e24) 100%);
+  border-bottom: 2px solid #b58c42;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 185, 0.14), 0 4px 12px rgba(16, 30, 22, 0.2);
+}
+
+.calm-stage-bar .calm-game-name {
+  color: #fce8bd;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.calm-stage-bar .pill-warm {
+  background: rgba(212, 158, 58, 0.24);
+  color: #f8da95;
+  border-color: rgba(212, 158, 58, 0.52);
+}
+
+.calm-stage-bar .pill-soft {
+  background: rgba(255, 244, 224, 0.12);
+  color: #eadbc0;
+  border-color: rgba(246, 234, 212, 0.26);
+}
+
+.calm-stage-bar .score-plaque {
+  background: rgba(212, 158, 58, 0.18);
+  border-color: rgba(212, 158, 58, 0.45);
+  color: #e6d4b3;
+}
+
+.calm-stage-bar .score-plaque strong {
+  color: #fff3d6;
+}
+
+.calm-stage-bar .btn-ghost {
+  color: #ebd9b8;
+}
+
+.calm-stage-bar .btn-ghost:hover:not(:disabled) {
+  background: rgba(255, 240, 210, 0.14);
+  color: #fff6e2;
+}
+
+.calm-stage-bar .btn-end-game {
+  background: rgba(155, 51, 51, 0.28);
+  color: #ffdede;
+  border-color: rgba(224, 118, 118, 0.48);
+}
+
+.calm-stage-bar .btn-end-game:hover:not(:disabled) {
+  background: rgba(178, 52, 52, 0.58);
+  color: #fff;
+  border-color: #f2a0a0;
+}
+
+.rules-box {
+  border-left: 4px solid var(--gold);
+  box-shadow: var(--shadow-sm);
+}
+
+.victory-banner {
+  border: 2px solid var(--gold);
+  box-shadow: 0 8px 24px rgba(166, 116, 30, 0.18), inset 0 1px 0 rgba(255, 248, 225, 0.5);
+}
+
+/* 2. Exploding Cats: Rich Emerald & Brass Café Card Mat */
+.ec-table-center {
+  background: radial-gradient(circle at 50% 35%, var(--felt-top, #2b4739) 0%, var(--felt-bot, #1a2e24) 100%);
+  border: 2px solid #9e7840;
+  box-shadow: inset 0 4px 18px rgba(0, 0, 0, 0.45), 0 6px 16px rgba(32, 20, 10, 0.22);
+  color: #f5ebd6;
+}
+
+.ec-table-center .muted-tiny,
+.ec-table-center .muted-text {
+  color: #cfe0d4;
+}
+
+.ec-table-center .ec-discard-box {
+  border-left-color: rgba(212, 166, 82, 0.45);
+}
+
+.ec-table-center .pill-soft {
+  background: rgba(255, 248, 232, 0.14);
+  color: #f0e4cc;
+  border-color: rgba(212, 166, 82, 0.42);
+}
+
+.ec-card-ribbon {
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.22);
+}
+
+/* 3. Liar's Café: Parlor Velvet Call Banner & Brass Cup Trays */
+.goblet-seat {
+  border-top: 2.5px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.goblet-seat.is-active-turn {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px rgba(201, 146, 50, 0.28), var(--shadow-sm);
+}
+
+.liar-call-bar {
+  background: linear-gradient(145deg, #2d2018 0%, #1d140f 100%);
+  border: 2px solid #9e7840;
+  color: #f6ead4;
+  box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.45), 0 6px 16px rgba(28, 16, 8, 0.22);
+}
+
+.liar-call-bar .muted-text,
+.liar-call-bar .muted-tiny {
+  color: #d6c3a5;
+}
+
+.liar-card {
+  box-shadow: 0 4px 0 #a88b5e, 0 6px 14px rgba(40, 24, 10, 0.16),
+    inset 0 0 0 1px rgba(255, 244, 218, 0.65);
+}
+
+/* 4. Minimal Bluff Cards: Royal Court Framing */
+.bluff-seat {
+  border-top: 2.5px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+
+.bluff-seat.is-active-turn {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px rgba(201, 146, 50, 0.28), var(--shadow-sm);
+}
+
+.play-card {
+  box-shadow: 0 5px 0 #a88b5e, 0 10px 20px rgba(48, 30, 12, 0.16),
+    inset 0 0 0 1px rgba(255, 245, 222, 0.7);
+}
+
+/* 5. Taste Scale: Brass Instrument Track Polish */
+.compare-bar-wrap {
+  padding: 12px 14px;
+  border-radius: 13px;
+  background: var(--surface-soft);
+  border: 1.5px solid var(--border);
+  box-shadow: inset 0 2px 6px rgba(48, 30, 12, 0.08);
+}
+
+.lane-dot {
+  box-shadow: 0 2px 6px rgba(28, 16, 8, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+/* 6. Word Duel, Word Grid, Secret Word, Guess Who Tactile Depth */
+.duel-board-col {
+  border-top: 2.5px solid var(--gold);
+  box-shadow: var(--shadow-sm);
+}
+
+.letter-tile {
+  box-shadow: 0 2px 0 rgba(56, 38, 18, 0.18);
+}
+
+.secret-word-card {
+  border: 2px solid var(--gold);
+  box-shadow: 0 8px 20px rgba(48, 30, 14, 0.14), inset 0 0 0 3px rgba(212, 166, 82, 0.18);
+}
+
+.gw-tile {
+  box-shadow: 0 2px 0 rgba(56, 38, 18, 0.15);
+  transition: transform 130ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.gw-tile:hover:not(.is-eliminated) {
+  transform: translateY(-2px);
+  border-color: var(--gold);
+  box-shadow: 0 5px 12px rgba(48, 30, 14, 0.16);
+}
+
+.wg-grid {
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface-soft);
+  border: 1.5px solid var(--border);
+  box-shadow: inset 0 3px 10px rgba(48, 30, 12, 0.08);
+}
+
+/* Dark Theme Harmony for Upgraded Tabletop Stages */
+[data-theme='dark'] .calm-stage-bar {
+  background: linear-gradient(180deg, #1b130e 0%, #120d0a 100%);
+  border-bottom-color: #7d5d2d;
+}
+
+[data-theme='dark'] .ec-table-center {
+  background: radial-gradient(circle at 50% 35%, #1d3328 0%, #111f18 100%);
+  border-color: #7d5f32;
+}
+
+[data-theme='dark'] .wg-grid,
+[data-theme='dark'] .compare-bar-wrap {
+  box-shadow: inset 0 3px 12px rgba(0, 0, 0, 0.35);
+}
+
+@media (max-width: 680px) {
+  .calm-stage-bar {
+    margin: -18px -16px 0;
+    padding: 12px 14px;
+  }
+
+  .ec-table-center .ec-discard-box {
+    border-left-color: transparent;
+    border-top-color: rgba(212, 166, 82, 0.45);
+  }
+}
+
+/* ==========================================================================
+   EXPLODING CATS — COMPACT FLOATING CARD CONTEXT MENU (No backdrop)
+   ========================================================================== */
+.ec-card-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.ec-card-slot .ec-card {
+  flex: 1;
+}
+
+.ec-card-slot.is-menu-open {
+  z-index: 30;
+}
+
+.ec-card-menu {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 168px;
+  max-width: 215px;
+  padding: 6px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #2b2017 0%, #1a130e 100%);
+  border: 1.5px solid #c99232;
+  box-shadow: 0 10px 26px rgba(18, 10, 4, 0.55);
+  color: #f6ead4;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 40;
+  animation: ecMenuPop 120ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ec-card-menu::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top-color: #c99232;
+}
+
+@keyframes ecMenuPop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+.ec-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 5px 4px;
+  border-bottom: 1px solid rgba(212, 166, 82, 0.28);
+  font-size: 11px;
+  font-weight: 800;
+  color: #f5d896;
+  white-space: nowrap;
+}
+
+.ec-menu-x {
+  border: none;
+  background: transparent;
+  color: #cbb596;
+  font-size: 11px;
+  cursor: pointer;
+  padding: 0 2px;
+  line-height: 1;
+}
+
+.ec-menu-x:hover {
+  color: #fff;
+}
+
+.ec-menu-sub {
+  font-size: 10px;
+  font-weight: 700;
+  color: #c7b08e;
+  padding: 2px 6px 0;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.ec-menu-item {
+  width: 100%;
+  text-align: left;
+  padding: 6px 9px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: rgba(255, 240, 210, 0.08);
+  color: #fff4df;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background 110ms ease, border-color 110ms ease;
+}
+
+.ec-menu-item.is-primary {
+  background: linear-gradient(180deg, #b33c3c 0%, #8a2626 100%);
+  border-color: rgba(235, 184, 96, 0.55);
+}
+
+.ec-menu-item:hover {
+  filter: brightness(1.14);
+  border-color: #f0ca72;
+}
+
+.ec-menu-hint {
+  padding: 4px 6px;
+  font-size: 11px;
+  color: #d6c2a3;
+  text-align: center;
+  line-height: 1.3;
+}
+
+.ec-card-menu.is-info-bubble {
+  min-width: 185px;
+  max-width: 235px;
+}
+
+.ec-info-bubble-text {
+  padding: 4px 6px 3px;
+  font-size: 11.5px;
+  color: #efe2c8;
+  line-height: 1.4;
+}
+
+/* Compact Floating Popups for NOPE! & See the Future (Anchored at Draw Deck Y, no dark overlay) */
+.ec-table-wrap {
+  position: relative;
+}
+
+.ec-peek-reopen-row {
+  display: flex;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+.ec-float-popup {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(410px, calc(100% - 16px));
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #2b2017 0%, #1a130e 100%);
+  border: 2px solid #c99232;
+  box-shadow: 0 14px 36px rgba(14, 8, 4, 0.58), 0 0 0 1px rgba(255, 224, 155, 0.16);
+  color: #f6ead4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  z-index: 45;
+  animation: ecFloatIn 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ec-float-popup.is-nope {
+  border-color: #d65757;
+  box-shadow: 0 14px 36px rgba(48, 12, 12, 0.62), 0 0 0 2px rgba(214, 87, 87, 0.25);
+}
+
+.ec-float-popup.is-nope.is-cancelled {
+  border-color: #e67c7c;
+  background: linear-gradient(180deg, #3a1d1d 0%, #241111 100%);
+}
+
+.ec-float-popup.is-future {
+  border-color: #9e73d4;
+  box-shadow: 0 14px 36px rgba(28, 14, 48, 0.6), 0 0 0 2px rgba(158, 115, 212, 0.24);
+}
+
+@keyframes ecFloatIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% - 8px)) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+.ec-float-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ec-float-timer-num {
+  font-size: 12px;
+  font-weight: 800;
+  color: #f6d58f;
+}
+
+.ec-float-title {
+  font-family: var(--font-display);
+  font-size: 14.5px;
+  color: #fce8bd;
+  line-height: 1.3;
+}
+
+.ec-float-sub {
+  font-size: 11.5px;
+  color: #d6c2a3;
+}
+
+.ec-float-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.ec-float-popup .btn-secondary {
+  background: linear-gradient(180deg, #3b2c20 0%, #271c14 100%);
+  color: #f6e8cc;
+  border-color: #8c6a38;
+  box-shadow: 0 2px 0 #120c08;
+}
+
+.ec-float-popup .ec-nope-timer-bar {
+  background: rgba(255, 236, 204, 0.16);
+}
+
+.ec-float-peek-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ec-float-peek-card {
+  padding: 7px 6px;
+  border-radius: 10px;
+  background: rgba(255, 246, 226, 0.94);
+  border: 1.5px solid #c99232;
+  color: #261a10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+}
+
+.ec-float-peek-card .ec-card-svg {
+  width: 54px;
+  height: 42px;
+}
+
+.ec-float-peek-card.is-bomb {
+  background: #fde8e8;
+  border-color: #c93b3b;
+  box-shadow: 0 0 12px rgba(214, 65, 65, 0.45);
+}
+
+.ec-float-peek-rank {
+  font-size: 9.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: #7c5c38;
+}
+
+.ec-float-peek-card.is-bomb .ec-float-peek-rank {
+  color: #a82222;
+}
+
+/* ==========================================================================
+   TOPBAR LIVE COLOR & THEME PICKER MENU (🎨)
+   ========================================================================== */
+.theme-menu-wrap {
+  position: relative;
+}
+
+.theme-toggle-btn.is-open {
+  background: rgba(212, 158, 58, 0.34);
+  border-color: #f3c868;
+}
+
+.theme-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 280px;
+  padding: 12px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #261d16 0%, #17110c 100%);
+  border: 2px solid #c99232;
+  box-shadow: 0 18px 44px rgba(10, 6, 3, 0.65);
+  color: #f6ead4;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 80;
+  animation: themePopIn 140ms ease-out both;
+  transform-origin: top right;
+}
+
+@keyframes themePopIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.theme-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  color: #fce8bd;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(212, 166, 82, 0.3);
+}
+
+.theme-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.theme-preset-btn {
+  padding: 7px 8px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(212, 166, 82, 0.28);
+  background: rgba(255, 244, 224, 0.06);
+  color: #f2e4c9;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  text-align: left;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.theme-preset-btn:hover {
+  border-color: #e6bd6b;
+  background: rgba(255, 244, 224, 0.12);
+}
+
+.theme-preset-btn.is-active {
+  border-color: #f3c868;
+  background: rgba(212, 158, 58, 0.22);
+}
+
+.theme-swatches {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.theme-swatches span {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+}
+
+.theme-preset-name {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.theme-custom-section {
+  padding-top: 6px;
+  border-top: 1px solid rgba(212, 166, 82, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.theme-custom-title {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #cfb792;
+}
+
+.theme-picker-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.theme-picker-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #efe2c8;
+  cursor: pointer;
+}
+
+.theme-picker-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.theme-picker-right code {
+  font-size: 11px;
+  color: #d6c09c;
+  font-family: monospace;
+}
+
+.theme-picker-row input[type='color'] {
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  border: 1.5px solid #b58c42;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.theme-pop-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 6px;
+  border-top: 1px solid rgba(212, 166, 82, 0.25);
+}
+
+.theme-pop-footer .btn-secondary {
+  background: linear-gradient(180deg, #3b2c20 0%, #271c14 100%);
+  color: #f6e8cc;
+  border-color: #8c6a38;
+  box-shadow: none;
+}
+
+.theme-pop-footer .btn-ghost {
+  color: #d6c09c;
 }

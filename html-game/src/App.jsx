@@ -19,6 +19,12 @@ import { WordModal } from './components/WordModal';
 import { ChatPanel } from './components/ChatPanel';
 import { SpectatorStage } from './components/SpectatorStage';
 import { GameEmblem } from './components/TabletopArt';
+import {
+  ThemeMenu,
+  applyPaletteToDocument,
+  loadSavedPalette,
+  THEME_PRESETS,
+} from './components/ThemeMenu';
 import { WordSpectrumGame, createInitialSpectrumState } from './games/WordSpectrumGame';
 import { SecretWordGame, createInitialTabooState } from './games/SecretWordGame';
 import { WordDuelGame, createInitialWordDuelState } from './games/WordDuelGame';
@@ -34,6 +40,11 @@ import {
   CafeEscapeGame,
   createInitialCafeEscapeState,
 } from './games/CafeEscapeGame';
+import {
+  isSoundMuted,
+  subscribeSoundMute,
+  toggleSoundMuted,
+} from './lib/soundFx';
 
 const ACTIVE_ROOM_KEY = 'wordparlor_active_room';
 const SAVED_NAME_KEY = 'wordparlor_nickname';
@@ -67,9 +78,10 @@ export default function App() {
   const [uid, setUid] = useState(null);
   const [syncMode, setSyncMode] = useState(getSyncMode());
   const [bootError, setBootError] = useState('');
-  const [theme, setTheme] = useState(() =>
-    safeStorageGet(localStorage, THEME_KEY, 'light') === 'dark' ? 'dark' : 'light'
-  );
+  const [palette, setPalette] = useState(() => loadSavedPalette());
+  const [soundMuted, setSoundMutedState] = useState(() => isSoundMuted());
+
+  useEffect(() => subscribeSoundMute(setSoundMutedState), []);
 
   const [nickname, setNickname] = useState(() => safeStorageGet(sessionStorage, SAVED_NAME_KEY, ''));
   const [joinCode, setJoinCode] = useState(() => {
@@ -91,14 +103,8 @@ export default function App() {
   });
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    const schemeValue = theme === 'dark' ? 'only dark' : 'only light';
-    const metaScheme = document.querySelector('meta[name="color-scheme"]');
-    if (metaScheme) metaScheme.setAttribute('content', schemeValue);
-    const metaSupported = document.querySelector('meta[name="supported-color-schemes"]');
-    if (metaSupported) metaSupported.setAttribute('content', schemeValue);
-    safeStorageSet(localStorage, THEME_KEY, theme);
-  }, [theme]);
+    applyPaletteToDocument(palette);
+  }, [palette]);
 
   useEffect(() => {
     initSession()
@@ -318,11 +324,31 @@ export default function App() {
           <button
             type="button"
             className="theme-toggle-btn"
-            onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-            title={theme === 'dark' ? 'Switch to Sunlit Café (Light)' : 'Switch to Night Café (Dark)'}
-            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            onClick={() => toggleSoundMuted()}
+            title={soundMuted ? 'Sound Off (Click to unmute)' : 'Sound On (Click to mute)'}
+            aria-label={soundMuted ? 'Unmute sound effects' : 'Mute sound effects'}
           >
-            {theme === 'dark' ? '☀️' : '🌙'}
+            {soundMuted ? '🔇' : '🔊'}
+          </button>
+
+          <ThemeMenu palette={palette} onChange={setPalette} />
+
+          <button
+            type="button"
+            className="theme-toggle-btn"
+            onClick={() =>
+              setPalette((prev) =>
+                prev.mode === 'dark' ? THEME_PRESETS[0] : THEME_PRESETS.find((p) => p.id === 'night')
+              )
+            }
+            title={
+              palette.mode === 'dark'
+                ? 'Switch to Light Café'
+                : 'Switch to Night Café (Dark)'
+            }
+            aria-label={palette.mode === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          >
+            {palette.mode === 'dark' ? '☀️' : '🌙'}
           </button>
 
           {!room && (
@@ -359,9 +385,25 @@ export default function App() {
                 Pull up a chair for cozy mind &amp; word games.
               </h1>
               <p className="hero-desc">
-                Open a private café table for 2 to 8 friends, share a 4-letter code, and play 8
-                easy-to-learn word, card &amp; bluffing games — even on slow internet.
+                Open a private café table for 2 to 8 friends, share a 4-letter code, and play 9
+                easy-to-learn word, card, bluffing &amp; visual escape room games — even on slow
+                internet.
               </p>
+
+              <div className="home-art-triptych" aria-label="Painted escape room art previews">
+                <div className="home-art-frame">
+                  <img src="/escape/front-counter.jpg" alt="The After-Hours Café" />
+                  <span>After-Hours Café</span>
+                </div>
+                <div className="home-art-frame">
+                  <img src="/escape/clockmaker-study.jpg" alt="The Clockmaker’s Workshop" />
+                  <span>Clockmaker’s Study</span>
+                </div>
+                <div className="home-art-frame">
+                  <img src="/escape/museum-gallery.jpg" alt="The Midnight Museum Heist" />
+                  <span>Midnight Museum</span>
+                </div>
+              </div>
 
               <div className="home-highlights">
                 <div className="highlight-item">
@@ -702,8 +744,17 @@ export default function App() {
                         return (
                           <article
                             key={g.id}
-                            className={`card game-tile ${lockedByCount ? 'is-2p-locked' : ''}`}
+                            className={`card game-tile ${lockedByCount ? 'is-2p-locked' : ''} ${
+                              g.id === 'cafe-escape' ? 'has-cover-banner' : ''
+                            }`}
                           >
+                            {g.id === 'cafe-escape' && (
+                              <div className="game-tile-banner" aria-hidden="true">
+                                <img src="/escape/front-counter.jpg" alt="" />
+                                <img src="/escape/clockmaker-study.jpg" alt="" />
+                                <img src="/escape/museum-gallery.jpg" alt="" />
+                              </div>
+                            )}
                             <div className="game-tile-top">
                               <div className="game-tile-brand">
                                 <GameEmblem gameId={g.id} size={42} />

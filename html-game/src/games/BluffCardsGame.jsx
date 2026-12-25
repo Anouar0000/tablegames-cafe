@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BLUFF_CARDS, shuffleArray } from '../data/morePacks';
 import { mergeWordsIntoWordbook, promoteSpectators, updateRoomPublic } from '../lib/roomStore';
 import { BluffCardArt } from '../components/TabletopArt';
+import { playCardFlip, playVictory } from '../lib/soundFx';
 
 const TARGET_TOKENS = 3;
 
@@ -148,11 +149,23 @@ export function BluffCardsGame({ room, uid, onInspectWord, onExitToLobby, onActi
     }
   }, [onActivity, amIAlive, game.phase, isMyTurn, game.turnUid, room.players, game.matchWinnerId, uid]);
 
+  const prevPhaseRef = useRef(game.phase);
+  useEffect(() => {
+    if (
+      (game.phase === 'round_end' || game.phase === 'finished') &&
+      prevPhaseRef.current !== game.phase
+    ) {
+      playVictory();
+    }
+    prevPhaseRef.current = game.phase;
+  }, [game.phase]);
+
   const handlePlaySelectedCard = async () => {
     if (!isMyTurn || selectedIndex === null) return;
     const cardVal = myHand[selectedIndex];
     if (!cardVal) return;
     if (mustPlayNoble && cardVal !== 7) return;
+    playCardFlip();
 
     const chosenScoutGuess = scoutGuess;
     const chosenTarget = selectedTargetUid;
