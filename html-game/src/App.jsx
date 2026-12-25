@@ -19,6 +19,7 @@ import { WordModal } from './components/WordModal';
 import { ChatPanel } from './components/ChatPanel';
 import { SpectatorStage } from './components/SpectatorStage';
 import { GameEmblem } from './components/TabletopArt';
+import { AvatarPicker, PlayerAvatar, PlayerLogoIcon } from './components/PlayerAvatar';
 import {
   ThemeMenu,
   applyPaletteToDocument,
@@ -48,6 +49,7 @@ import {
 
 const ACTIVE_ROOM_KEY = 'wordparlor_active_room';
 const SAVED_NAME_KEY = 'wordparlor_nickname';
+const SAVED_AVATAR_KEY = 'wordparlor_avatar';
 const THEME_KEY = 'tablegames_theme';
 
 function safeStorageGet(storage, key, fallback = '') {
@@ -84,6 +86,7 @@ export default function App() {
   useEffect(() => subscribeSoundMute(setSoundMutedState), []);
 
   const [nickname, setNickname] = useState(() => safeStorageGet(sessionStorage, SAVED_NAME_KEY, ''));
+  const [avatar, setAvatar] = useState(() => safeStorageGet(sessionStorage, SAVED_AVATAR_KEY, ''));
   const [joinCode, setJoinCode] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     return normalizeCode(params.get('room') || '');
@@ -135,6 +138,7 @@ export default function App() {
   }, [roomCode, uid]);
 
   const myName = room?.players?.[uid]?.name || nickname || 'Player';
+  const myAvatar = room?.players?.[uid]?.avatar || avatar || '';
   const playersList = room ? room.playerOrder.map((id) => room.players[id]).filter(Boolean) : [];
   const spectatorsList = room
     ? (room.spectatorOrder || []).map((id) => room.players[id]).filter(Boolean)
@@ -159,7 +163,8 @@ export default function App() {
     setBusy(true);
     try {
       if (cleanName) safeStorageSet(sessionStorage, SAVED_NAME_KEY, cleanName);
-      const { code } = await createRoom(uid, cleanName);
+      safeStorageSet(sessionStorage, SAVED_AVATAR_KEY, avatar);
+      const { code } = await createRoom(uid, cleanName, avatar);
       safeStorageSet(sessionStorage, ACTIVE_ROOM_KEY, code);
       setRoomCode(code);
       window.history.replaceState({}, '', `?room=${code}`);
@@ -178,7 +183,8 @@ export default function App() {
     setBusy(true);
     try {
       if (cleanName) safeStorageSet(sessionStorage, SAVED_NAME_KEY, cleanName);
-      const { code } = await joinRoom(joinCode, uid, cleanName);
+      safeStorageSet(sessionStorage, SAVED_AVATAR_KEY, avatar);
+      const { code } = await joinRoom(joinCode, uid, cleanName, avatar);
       safeStorageSet(sessionStorage, ACTIVE_ROOM_KEY, code);
       setRoomCode(code);
       window.history.replaceState({}, '', `?room=${code}`);
@@ -338,17 +344,21 @@ export default function App() {
             className="theme-toggle-btn"
             onClick={() =>
               setPalette((prev) =>
-                prev.mode === 'dark' ? THEME_PRESETS[0] : THEME_PRESETS.find((p) => p.id === 'night')
+                prev.id === 'night'
+                  ? THEME_PRESETS[0]
+                  : THEME_PRESETS.find((p) => p.id === 'night')
               )
             }
             title={
-              palette.mode === 'dark'
-                ? 'Switch to Light Café'
+              palette.id === 'night'
+                ? 'Switch to Classic Café'
                 : 'Switch to Night Café (Dark)'
             }
-            aria-label={palette.mode === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            aria-label={
+              palette.id === 'night' ? 'Switch to Classic theme' : 'Switch to Night Café theme'
+            }
           >
-            {palette.mode === 'dark' ? '☀️' : '🌙'}
+            {palette.id === 'night' ? '☀️' : '🌙'}
           </button>
 
           {!room && (
@@ -433,6 +443,8 @@ export default function App() {
                 />
               </div>
 
+              <AvatarPicker value={avatar} onChange={setAvatar} previewName={nickname} />
+
               {inviteFromUrl ? (
                 <>
                   <form className="entry-block highlight-join" onSubmit={handleJoinRoom}>
@@ -511,7 +523,7 @@ export default function App() {
               {playerCount <= 2 && !isSpectator ? (
                 <div className="presence-bar" aria-label="Players at the table">
                   <div className="player-seat is-you">
-                    <div className="seat-avatar">{(myName[0] || 'Y').toUpperCase()}</div>
+                    <PlayerAvatar name={myName} avatar={myAvatar} fallback="Y" />
                     <div className="seat-info">
                       <div className="seat-name">
                         {myName} <span className="seat-you-tag">You</span>
@@ -528,9 +540,12 @@ export default function App() {
                   </div>
 
                   <div className={`player-seat ${opponent ? 'is-opp' : 'is-waiting'}`}>
-                    <div className="seat-avatar is-opp">
-                      {opponent ? (opponent.name[0] || 'F').toUpperCase() : '?'}
-                    </div>
+                    <PlayerAvatar
+                      name={opponent ? opponent.name : ''}
+                      avatar={opponent?.avatar || ''}
+                      fallback="?"
+                      className="is-opp"
+                    />
                     <div className="seat-info">
                       <div className="seat-name">{opponent ? opponent.name : 'Open Seat'}</div>
                       <div className="seat-activity">
@@ -548,9 +563,12 @@ export default function App() {
                       room?.activity?.[p.uid]?.text || (room?.activeGame ? 'Playing' : 'In lobby');
                     return (
                       <div key={p.uid} className="multi-seat-chip">
-                        <div className={`seat-avatar seat-tone-${idx % 8}`}>
-                          {(p.name[0] || 'P').toUpperCase()}
-                        </div>
+                        <PlayerAvatar
+                          name={p.name}
+                          avatar={p.avatar || ''}
+                          fallback="P"
+                          className={`seat-tone-${idx % 8}`}
+                        />
                         <div className="seat-info">
                           <div className="seat-name">
                             {p.name} {isMe && <span className="seat-you-tag">You</span>}
@@ -574,6 +592,7 @@ export default function App() {
                       key={s.uid}
                       className={`spectator-chip ${s.uid === uid ? 'is-me' : ''}`}
                     >
+                      {s.avatar && <PlayerLogoIcon logoId={s.avatar} size={13} />}
                       {s.name}
                       {s.uid === uid ? ' (You)' : ''}
                     </span>
@@ -810,6 +829,7 @@ export default function App() {
               <ChatPanel
                 messages={room.chat}
                 myUid={uid}
+                players={room.players}
                 onSend={handleSendChat}
                 onTypingChange={(typing) => {
                   if (typing) handleActivity('Typing in chat…');

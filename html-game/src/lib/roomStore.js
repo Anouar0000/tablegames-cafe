@@ -171,8 +171,9 @@ function pickUniqueDefaultName(existingPlayers, uid, rawName) {
   return `Player ${n}`;
 }
 
-function buildInitialRoom(code, uid, nickname) {
+function buildInitialRoom(code, uid, nickname, avatar = '') {
   const cleanName = pickUniqueDefaultName({}, uid, nickname);
+  const cleanAvatar = String(avatar || '').trim().slice(0, 24);
   const now = Date.now();
   return {
     code,
@@ -186,6 +187,7 @@ function buildInitialRoom(code, uid, nickname) {
       [uid]: {
         uid,
         name: cleanName,
+        avatar: cleanAvatar,
         joinedAt: now,
       },
     },
@@ -208,9 +210,9 @@ function stripUndefined(val) {
   return JSON.parse(JSON.stringify(val));
 }
 
-export async function createRoom(uid, nickname) {
+export async function createRoom(uid, nickname, avatar = '') {
   const code = generateRoomCode();
-  const room = buildInitialRoom(code, uid, nickname);
+  const room = buildInitialRoom(code, uid, nickname, avatar);
 
   if (isFirebaseConfigured) {
     const { db, rtdb } = await getFirebaseServices();
@@ -293,8 +295,10 @@ export async function leaveRoom(code, uid) {
   });
 }
 
-function applyJoinToRoom(current, uid, rawName) {
+function applyJoinToRoom(current, uid, rawName, avatar = '') {
   const cleanName = pickUniqueDefaultName(current.players, uid, rawName);
+  const cleanAvatar =
+    String(avatar || '').trim().slice(0, 24) || current.players[uid]?.avatar || '';
   const alreadySeated = current.playerOrder.includes(uid);
   const alreadySpectating = current.spectatorOrder.includes(uid);
   const joinAsSpectator =
@@ -335,6 +339,7 @@ function applyJoinToRoom(current, uid, rawName) {
       [uid]: {
         uid,
         name: cleanName,
+        avatar: cleanAvatar,
         joinedAt: current.players[uid]?.joinedAt || now,
         spectator: joinAsSpectator,
       },
@@ -343,12 +348,13 @@ function applyJoinToRoom(current, uid, rawName) {
   };
 }
 
-export async function joinRoom(rawCode, uid, nickname) {
+export async function joinRoom(rawCode, uid, nickname, avatar = '') {
   const code = normalizeCode(rawCode);
   if (code.length < 4) {
     throw new Error('Please enter a 4-letter room code.');
   }
   const cleanName = String(nickname || '').trim().slice(0, 20);
+  const cleanAvatar = String(avatar || '').trim().slice(0, 24);
 
   if (isFirebaseConfigured) {
     const { db, rtdb } = await getFirebaseServices();
@@ -370,7 +376,7 @@ export async function joinRoom(rawCode, uid, nickname) {
 
     await updateRoomPublic(code, (current) => {
       if (!current) return current;
-      return applyJoinToRoom(current, uid, cleanName);
+      return applyJoinToRoom(current, uid, cleanName, cleanAvatar);
     });
     const updatedSnap = await rtdb.get(roomRef);
     return { code, room: normalizeRoom(updatedSnap.val()) };
@@ -390,7 +396,7 @@ export async function joinRoom(rawCode, uid, nickname) {
     );
   }
   const updated = await updateRoomPublic(code, (current) =>
-    applyJoinToRoom(current, uid, cleanName)
+    applyJoinToRoom(current, uid, cleanName, cleanAvatar)
   );
   return { code, room: updated };
 }

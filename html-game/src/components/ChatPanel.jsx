@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { playChatPing } from '../lib/soundFx';
+import { PlayerLogoIcon } from './PlayerAvatar';
 
-export function ChatPanel({ messages, myUid, onSend, onTypingChange, compact = false }) {
+export function ChatPanel({ messages, myUid, players = {}, onSend, onTypingChange, compact = false }) {
   const [draft, setDraft] = useState('');
   const listRef = useRef(null);
 
@@ -46,9 +47,13 @@ export function ChatPanel({ messages, myUid, onSend, onTypingChange, compact = f
             );
           }
           const mine = msg.uid === myUid;
+          const senderAvatar = players?.[msg.uid]?.avatar || '';
           return (
             <div key={msg.id} className={`chat-bubble-row ${mine ? 'mine' : 'theirs'}`}>
-              <span className="chat-sender">{mine ? 'You' : msg.name}</span>
+              <span className="chat-sender">
+                {senderAvatar && <PlayerLogoIcon logoId={senderAvatar} size={13} />}
+                <span>{mine ? 'You' : msg.name}</span>
+              </span>
               <div className="chat-bubble">{msg.text}</div>
             </div>
           );

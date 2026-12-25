@@ -1,8 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-const PALETTE_STORAGE_KEY = 'tablegames_custom_palette_v1';
+const PALETTE_STORAGE_KEY = 'tablegames_custom_palette_v2';
 
 export const THEME_PRESETS = [
+  {
+    id: 'classic',
+    name: '☕ Classic',
+    mode: 'dark',
+    bg: '#d9cab0',
+    surface: '#3d2b1f',
+    header: '#3d2b1f',
+    accent: '#fff5f5',
+  },
   {
     id: 'sage',
     name: '🌿 Sage & Emerald',
@@ -32,7 +41,7 @@ export const THEME_PRESETS = [
   },
   {
     id: 'oak',
-    name: '🪵 Classic Oak',
+    name: '🪵 Light Oak',
     mode: 'light',
     bg: '#d9cab0',
     surface: '#eee2cc',
@@ -106,6 +115,8 @@ export function loadSavedPalette() {
 export function applyPaletteToDocument(palette) {
   const root = document.documentElement;
   const darkSurface = palette.mode === 'dark' || isDarkHex(palette.surface);
+  const darkBg = isDarkHex(palette.bg);
+  const darkAccent = isDarkHex(palette.accent);
   root.dataset.theme = darkSurface ? 'dark' : 'light';
 
   const schemeValue = darkSurface ? 'only dark' : 'only light';
@@ -114,8 +125,8 @@ export function applyPaletteToDocument(palette) {
   const metaSupported = document.querySelector('meta[name="supported-color-schemes"]');
   if (metaSupported) metaSupported.setAttribute('content', schemeValue);
 
-  const bgLight = shiftHex(palette.bg, darkSurface ? 14 : 16);
-  const bgDeep = shiftHex(palette.bg, darkSurface ? -10 : -14);
+  const bgLight = shiftHex(palette.bg, darkBg ? 14 : 16);
+  const bgDeep = shiftHex(palette.bg, darkBg ? -10 : -14);
   const surfRaised = shiftHex(palette.surface, darkSurface ? 12 : 12);
   const surfSoft = shiftHex(palette.surface, darkSurface ? -10 : -12);
   const borderCol = shiftHex(palette.surface, darkSurface ? 44 : -46);
@@ -129,6 +140,8 @@ export function applyPaletteToDocument(palette) {
     '--bg-glow',
     `radial-gradient(circle at 50% 0%, ${bgLight} 0%, ${bgDeep} 100%)`
   );
+  root.style.setProperty('--bg-ink', darkBg ? '#f5ebd8' : '#2b1e14');
+  root.style.setProperty('--bg-muted', darkBg ? '#c2ae92' : '#574331');
   root.style.setProperty('--surface', palette.surface);
   root.style.setProperty('--surface-raised', surfRaised);
   root.style.setProperty('--surface-soft', surfSoft);
@@ -139,8 +152,12 @@ export function applyPaletteToDocument(palette) {
   root.style.setProperty('--felt-top', feltTop);
   root.style.setProperty('--felt-bot', feltBot);
   root.style.setProperty('--accent', palette.accent);
-  root.style.setProperty('--accent-hover', shiftHex(palette.accent, 16));
+  root.style.setProperty(
+    '--accent-hover',
+    shiftHex(palette.accent, darkAccent ? 16 : -14)
+  );
   root.style.setProperty('--crimson', palette.accent);
+  root.style.setProperty('--on-accent', darkAccent ? '#fdf2dc' : '#2a1b12');
 
   try {
     localStorage.setItem(PALETTE_STORAGE_KEY, JSON.stringify(palette));
