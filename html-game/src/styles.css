@@ -6864,3 +6864,295 @@ option {
   align-items: center;
   gap: 5px;
 }
+
+/* ==========================================================================
+   CENTERED GAME HUB HOME PAGE (CREATE / JOIN TABS + 4-LETTER CODE BOXES)
+   ========================================================================== */
+.home-hub-layout {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 12px 0 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+}
+
+.home-hub-intro {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.home-hub-title {
+  font-size: clamp(30px, 4.4vw, 44px);
+  color: var(--bg-ink, var(--ink));
+  letter-spacing: 0.01em;
+}
+
+.home-hub-sub {
+  margin: 0;
+  font-size: 15px;
+  color: var(--bg-muted, var(--muted));
+  font-weight: 500;
+}
+
+.home-hub-card {
+  width: 100%;
+  max-width: 500px;
+  padding: 24px 26px;
+  border-top: 3px solid #c99a3e;
+  border-radius: 18px;
+  box-shadow: 0 16px 36px rgba(24, 14, 6, 0.28), inset 0 1px 0 rgba(255, 240, 206, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.home-hub-card .field-group {
+  margin-bottom: 0;
+}
+
+.hub-identity-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.hub-preview-avatar {
+  width: 54px;
+  height: 54px;
+  border-radius: 14px;
+  font-size: 22px;
+  border-width: 1.5px;
+  box-shadow: 0 3px 0 #4f1616, 0 6px 14px rgba(18, 8, 2, 0.35);
+}
+
+.hub-identity-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.hub-mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 5px;
+  border-radius: 13px;
+  background: var(--surface-soft);
+  border: 1.5px solid var(--border);
+}
+
+.hub-mode-tab {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 10px 12px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.hub-mode-tab:hover:not(.is-active) {
+  color: var(--ink);
+  background: rgba(255, 245, 224, 0.08);
+}
+
+.hub-mode-tab.is-active {
+  background: linear-gradient(180deg, #9d3434 0%, #762222 100%);
+  color: #fdf2dc;
+  border-color: #d4a34c;
+  box-shadow: 0 2px 8px rgba(24, 10, 4, 0.32);
+}
+
+.hub-action-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hub-pane-hint {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.45;
+}
+
+.hub-code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hub-code-head .field-label {
+  margin-bottom: 0;
+}
+
+.code-boxes-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.code-box-slot {
+  width: 100%;
+  height: 62px;
+  border-radius: 12px;
+  border: 2px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 27px;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  outline: none;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.18);
+  transition: border-color 140ms ease, box-shadow 140ms ease, background 140ms ease, transform 120ms ease;
+}
+
+.code-box-slot::placeholder {
+  color: var(--muted);
+  opacity: 0.45;
+}
+
+.code-box-slot:focus {
+  border-color: #e5be70;
+  background: var(--surface-raised);
+  box-shadow: 0 0 0 3px rgba(229, 190, 112, 0.28), inset 0 2px 5px rgba(0, 0, 0, 0.14);
+  transform: translateY(-1px);
+}
+
+.code-box-slot.is-filled {
+  border-color: #c99a3e;
+  background: var(--surface-raised);
+}
+
+.hub-error {
+  margin: 0;
+  text-align: center;
+}
+
+/* Compact Game Showcase Strip Below the Hub Card */
+.home-showcase {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.home-showcase-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 2px;
+}
+
+.home-showcase-title {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--bg-ink, var(--ink));
+}
+
+.home-showcase-meta {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--bg-muted, var(--muted));
+}
+
+.home-showcase-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.showcase-tile {
+  padding: 0;
+  overflow: hidden;
+  border-top: 2.5px solid #b58c42;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, var(--surface-raised) 0%, var(--surface) 100%);
+}
+
+.showcase-art-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  height: 76px;
+  background: #140f0b;
+  border-bottom: 1.5px solid #b58c42;
+  overflow: hidden;
+}
+
+.showcase-art-strip img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.showcase-tile-body {
+  padding: 12px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.showcase-tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 14.5px;
+}
+
+.showcase-tile-list {
+  padding: 14px;
+  gap: 10px;
+  justify-content: space-between;
+}
+
+.showcase-game-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.showcase-game-chips span {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  color: var(--ink);
+}
+
+@media (max-width: 780px) {
+  .home-showcase-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .home-hub-card {
+    padding: 20px 18px;
+  }
+
+  .code-box-slot {
+    height: 54px;
+    font-size: 23px;
+  }
+}

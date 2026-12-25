@@ -20,6 +20,7 @@ import { ChatPanel } from './components/ChatPanel';
 import { SpectatorStage } from './components/SpectatorStage';
 import { GameEmblem } from './components/TabletopArt';
 import { AvatarPicker, PlayerAvatar, PlayerLogoIcon } from './components/PlayerAvatar';
+import { RoomCodeBoxes } from './components/RoomCodeBoxes';
 import {
   ThemeMenu,
   applyPaletteToDocument,
@@ -103,6 +104,10 @@ export default function App() {
   const [inviteFromUrl, setInviteFromUrl] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     return normalizeCode(params.get('room') || '');
+  });
+  const [entryMode, setEntryMode] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return normalizeCode(params.get('room') || '') ? 'join' : 'create';
   });
 
   useEffect(() => {
@@ -388,132 +393,160 @@ export default function App() {
         )}
 
         {!room ? (
-          <section className="home-layout">
-            <div className="home-hero">
-              <span className="pill pill-warm">☕ 2–8 Player Café Games</span>
-              <h1 className="display-title hero-title">
-                Pull up a chair for cozy mind &amp; word games.
-              </h1>
-              <p className="hero-desc">
-                Open a private café table for 2 to 8 friends, share a 4-letter code, and play 9
-                easy-to-learn word, card, bluffing &amp; visual escape room games — even on slow
-                internet.
+          <section className="home-hub-layout">
+            <div className="home-hub-intro">
+              <span className="pill pill-warm">☕ 2–8 Player Tabletop Café</span>
+              <h1 className="display-title home-hub-title">Pull up a chair.</h1>
+              <p className="home-hub-sub">
+                Start a private table or enter a 4-letter code to join your friends.
               </p>
-
-              <div className="home-art-triptych" aria-label="Painted escape room art previews">
-                <div className="home-art-frame">
-                  <img src="/escape/front-counter.jpg" alt="The After-Hours Café" />
-                  <span>After-Hours Café</span>
-                </div>
-                <div className="home-art-frame">
-                  <img src="/escape/clockmaker-study.jpg" alt="The Clockmaker’s Workshop" />
-                  <span>Clockmaker’s Study</span>
-                </div>
-                <div className="home-art-frame">
-                  <img src="/escape/museum-gallery.jpg" alt="The Midnight Museum Heist" />
-                  <span>Midnight Museum</span>
-                </div>
-              </div>
-
-              <div className="home-highlights">
-                <div className="highlight-item">
-                  <strong>Built for everyone</strong>
-                  <span>Simple tabletop rules you learn in seconds.</span>
-                </div>
-                <div className="highlight-item">
-                  <strong>2 to 8 players live</strong>
-                  <span>Share a short table code and play together from any phone or laptop.</span>
-                </div>
-              </div>
             </div>
 
-            <div className="card entry-card">
-              <div className="field-group">
-                <label className="field-label" htmlFor="nickname-input">
-                  Nickname
-                </label>
-                <input
-                  id="nickname-input"
-                  type="text"
-                  className="input"
-                  placeholder="Enter your nickname..."
-                  maxLength={20}
-                  value={nickname}
-                  onChange={(e) => setNickname(e.target.value)}
+            <div className="card home-hub-card">
+              {/* Live Player Badge Preview + Nickname */}
+              <div className="hub-identity-row">
+                <PlayerAvatar
+                  name={nickname || 'Player'}
+                  avatar={avatar}
+                  fallback="P"
+                  iconSize={26}
+                  className="hub-preview-avatar"
                 />
+                <div className="hub-identity-input">
+                  <label className="field-label" htmlFor="nickname-input">
+                    Your Name
+                  </label>
+                  <input
+                    id="nickname-input"
+                    type="text"
+                    className="input"
+                    placeholder="Enter a nickname..."
+                    maxLength={20}
+                    value={nickname}
+                    onChange={(e) => setNickname(e.target.value)}
+                  />
+                </div>
               </div>
 
               <AvatarPicker value={avatar} onChange={setAvatar} previewName={nickname} />
 
-              {inviteFromUrl ? (
-                <>
-                  <form className="entry-block highlight-join" onSubmit={handleJoinRoom}>
-                    <div className="entry-block-title">Join Invited Room</div>
-                    <div className="inline-form">
-                      <input
-                        type="text"
-                        className="input code-input"
-                        placeholder="CODE"
-                        maxLength={6}
-                        value={joinCode}
-                        onChange={(e) => setJoinCode(normalizeCode(e.target.value))}
-                      />
-                      <button type="submit" className="btn btn-primary" disabled={busy || !uid}>
-                        Join Room
-                      </button>
-                    </div>
-                  </form>
+              {/* Create / Join Mode Switcher */}
+              <div className="hub-mode-tabs" role="tablist" aria-label="Create or join a table">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={entryMode === 'create'}
+                  className={`hub-mode-tab ${entryMode === 'create' ? 'is-active' : ''}`}
+                  onClick={() => {
+                    setEntryMode('create');
+                    setFormError('');
+                  }}
+                >
+                  ✦ Create Table
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={entryMode === 'join'}
+                  className={`hub-mode-tab ${entryMode === 'join' ? 'is-active' : ''}`}
+                  onClick={() => {
+                    setEntryMode('join');
+                    setFormError('');
+                  }}
+                >
+                  🗝 Join with Code
+                </button>
+              </div>
 
-                  <div className="divider">or start fresh</div>
-
-                  <form className="entry-block" onSubmit={handleCreateRoom}>
-                    <button
-                      type="submit"
-                      className="btn btn-secondary btn-full"
-                      disabled={busy || !uid}
-                    >
-                      Create a New Room
-                    </button>
-                  </form>
-                </>
+              {entryMode === 'create' ? (
+                <form className="hub-action-pane" onSubmit={handleCreateRoom}>
+                  <p className="hub-pane-hint">
+                    Opens a private 2–8 player table with a shareable 4-letter invite code.
+                  </p>
+                  <button
+                    type="submit"
+                    className="btn btn-primary btn-lg btn-full"
+                    disabled={busy || !uid}
+                  >
+                    {busy ? 'Opening Table…' : 'Create a Café Table'}
+                  </button>
+                </form>
               ) : (
-                <>
-                  <form className="entry-block" onSubmit={handleCreateRoom}>
-                    <button
-                      type="submit"
-                      className="btn btn-primary btn-full"
-                      disabled={busy || !uid}
-                    >
-                      Create a Café Table (2–8P)
-                    </button>
-                  </form>
-
-                  <div className="divider">or join with a code</div>
-
-                  <form className="entry-block" onSubmit={handleJoinRoom}>
-                    <div className="inline-form">
-                      <input
-                        id="code-input"
-                        type="text"
-                        className="input code-input"
-                        placeholder="Room Code"
-                        maxLength={6}
-                        value={joinCode}
-                        onChange={(e) => setJoinCode(normalizeCode(e.target.value))}
-                      />
-                      <button
-                        type="submit"
-                        className="btn btn-secondary"
-                        disabled={busy || !uid || joinCode.length < 4}
-                      >
-                        Join
-                      </button>
-                    </div>
-                  </form>
-                </>
+                <form className="hub-action-pane" onSubmit={handleJoinRoom}>
+                  <div className="hub-code-head">
+                    <span className="field-label">
+                      {inviteFromUrl ? `Invited to Table ${inviteFromUrl}` : 'Enter 4-Letter Table Code'}
+                    </span>
+                    <span className="muted-tiny">Paste code or link</span>
+                  </div>
+                  <RoomCodeBoxes value={joinCode} onChange={setJoinCode} autoFocus={!inviteFromUrl} />
+                  <button
+                    type="submit"
+                    className="btn btn-primary btn-lg btn-full"
+                    disabled={busy || !uid || joinCode.length < 4}
+                  >
+                    {busy ? 'Joining Table…' : joinCode.length >= 4 ? `Join Table ${joinCode}` : 'Join Table'}
+                  </button>
+                </form>
               )}
 
-              {formError && <p className="error-text">{formError}</p>}
+              {formError && <p className="error-text hub-error">{formError}</p>}
+            </div>
+
+            {/* Compact Game Showcase Strip Below */}
+            <div className="home-showcase">
+              <div className="home-showcase-head">
+                <span className="home-showcase-title">9 Games Inside the Café</span>
+                <span className="home-showcase-meta">Instant play · No account needed</span>
+              </div>
+
+              <div className="home-showcase-grid">
+                <div className="card showcase-tile">
+                  <div className="showcase-art-strip is-cards" aria-hidden="true">
+                    <img src="/cards/ec/bomb.jpg" alt="" />
+                    <img src="/cards/ec/back.jpg" alt="" />
+                    <img src="/cards/ec/defuse.jpg" alt="" />
+                  </div>
+                  <div className="showcase-tile-body">
+                    <div className="showcase-tile-top">
+                      <strong>Exploding Cats</strong>
+                      <span className="pill pill-warm">2–8P</span>
+                    </div>
+                    <span className="muted-tiny">Dodging Bombs, Nope! chains &amp; 2× Seal steals</span>
+                  </div>
+                </div>
+
+                <div className="card showcase-tile">
+                  <div className="showcase-art-strip" aria-hidden="true">
+                    <img src="/escape/front-counter.jpg" alt="" />
+                    <img src="/escape/clockmaker-study.jpg" alt="" />
+                    <img src="/escape/museum-gallery.jpg" alt="" />
+                  </div>
+                  <div className="showcase-tile-body">
+                    <div className="showcase-tile-top">
+                      <strong>Escape Rooms</strong>
+                      <span className="pill pill-warm">2P Co-op</span>
+                    </div>
+                    <span className="muted-tiny">3 painted asymmetric rooms with pass-through hatch</span>
+                  </div>
+                </div>
+
+                <div className="card showcase-tile showcase-tile-list">
+                  <div className="showcase-tile-top">
+                    <strong>Bluff &amp; Word Tables</strong>
+                    <span className="pill pill-soft">+7 Games</span>
+                  </div>
+                  <div className="showcase-game-chips">
+                    <span>Taste Scale</span>
+                    <span>Liar’s Café</span>
+                    <span>Word Grid 2v2</span>
+                    <span>5-Letter Duel</span>
+                    <span>Bluff Cards</span>
+                    <span>Guess Who</span>
+                    <span>Secret Word</span>
+                  </div>
+                </div>
+              </div>
             </div>
           </section>
         ) : (
