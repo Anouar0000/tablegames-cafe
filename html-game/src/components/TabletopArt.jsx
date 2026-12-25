@@ -337,223 +337,47 @@ export function BluffCardArt({ value }) {
 }
 
 /* ==========================================================================
-   ILLUSTRATED CARDS FOR EXPLODING CATS (2–8 PLAYERS)
+   DARK-FOLKLORE SILHOUETTE & ENGRAVED GOLD TAROT ART FOR EXPLODING CATS
    ========================================================================== */
+const EC_ART_PATHS = {
+  BACK: '/cards/ec/back.jpg',
+  BOMB: '/cards/ec/bomb.jpg',
+  DEFUSE: '/cards/ec/defuse.jpg',
+  NOPE: '/cards/ec/nope.jpg',
+  ATTACK: '/cards/ec/attack.jpg',
+  SKIP: '/cards/ec/skip.jpg',
+  REVERSE: '/cards/ec/reverse.jpg',
+  SEE_FUTURE: '/cards/ec/see-future.jpg',
+  SHUFFLE: '/cards/ec/shuffle.jpg',
+  DRAW_BOTTOM: '/cards/ec/draw-bottom.jpg',
+  FAVOR: '/cards/ec/favor.jpg',
+  CAT_BARISTA: '/cards/ec/cat-barista.jpg',
+  CAT_CROISSANT: '/cards/ec/cat-croissant.jpg',
+  CAT_WIZARD: '/cards/ec/cat-wizard.jpg',
+  CAT_NAP: '/cards/ec/cat-nap.jpg',
+  CAT_MATCHA: '/cards/ec/cat-matcha.jpg',
+};
+
 export function ExplodingCatCardArt({ type }) {
+  const src = EC_ART_PATHS[type] || EC_ART_PATHS.BACK;
   if (type === 'BACK') {
     return (
-      <svg viewBox="0 0 64 84" className="ec-deck-back-svg" aria-hidden="true">
-        <rect x="2" y="2" width="60" height="80" rx="8" fill="#3a261c" stroke="#ddb462" strokeWidth="2.4" />
-        <rect x="7" y="7" width="50" height="70" rx="4.5" fill="none" stroke="#f2d590" strokeOpacity="0.5" strokeWidth="1.2" />
-        <path d="M21 36 L20 26 L28 32 Z M43 36 L44 26 L36 32 Z" fill="#d9a64c" />
-        <circle cx="32" cy="43" r="12" fill="#9b3333" stroke="#f2d590" strokeWidth="1.5" />
-        <circle cx="28" cy="42" r="2.2" fill="#fae29c" />
-        <circle cx="36" cy="42" r="2.2" fill="#fae29c" />
-        <path d="M30 47 Q32 49 34 47" fill="none" stroke="#fae29c" strokeWidth="1.4" strokeLinecap="round" />
-      </svg>
+      <img
+        src={src}
+        alt="Exploding Cats deck back"
+        className="ec-deck-back-img"
+        draggable={false}
+      />
     );
   }
 
   return (
-    <svg viewBox="0 0 72 56" className="ec-card-svg" aria-hidden="true">
-      <rect
-        x="3"
-        y="3"
-        width="66"
-        height="50"
-        rx="8"
-        fill={
-          type === 'BOMB'
-            ? '#3d1c1c'
-            : type === 'DEFUSE'
-            ? '#e3f3e8'
-            : type === 'NOPE'
-            ? '#fbe3e3'
-            : type === 'ATTACK'
-            ? '#fbe5d6'
-            : type === 'SEE_FUTURE'
-            ? '#efe6f7'
-            : '#faf2e0'
-        }
-        stroke={
-          type === 'BOMB'
-            ? '#e35d44'
-            : type === 'DEFUSE'
-            ? '#2f7a4c'
-            : type === 'NOPE'
-            ? '#9b3333'
-            : type === 'ATTACK'
-            ? '#c25027'
-            : type === 'SEE_FUTURE'
-            ? '#744c9c'
-            : '#d2ae6b'
-        }
-        strokeWidth="1.6"
-      />
-
-      {type === 'BOMB' && (
-        <g>
-          <path d="M23 26 L21 15 L31 21 Z M49 26 L51 15 L41 21 Z" fill="#181210" stroke="#f0a854" strokeWidth="1.2" />
-          <circle cx="36" cy="34" r="14" fill="#181210" stroke="#f0a854" strokeWidth="1.4" />
-          <circle cx="31" cy="33" r="3" fill="#ffdf7a" />
-          <circle cx="41" cy="33" r="3" fill="#ffdf7a" />
-          <circle cx="31" cy="33" r="1.3" fill="#9b2222" />
-          <circle cx="41" cy="33" r="1.3" fill="#9b2222" />
-          <path d="M36 20 C37 14 43 13 47 9" fill="none" stroke="#f5cb6e" strokeWidth="2.2" strokeLinecap="round" />
-          <circle cx="49" cy="8" r="4" fill="#ff6542" />
-          <circle cx="49" cy="8" r="2" fill="#fff2a6" />
-        </g>
-      )}
-
-      {type === 'DEFUSE' && (
-        /* Cozy yarn ball + scissors / calming catnip */
-        <g>
-          <circle cx="33" cy="29" r="14" fill="#2f7a4c" stroke="#1b4d2e" strokeWidth="1.8" />
-          <path d="M22 24 C28 19 39 20 44 26 M21 31 C28 28 38 30 45 35 M25 38 C31 35 37 36 42 40" fill="none" stroke="#a6e0b9" strokeWidth="1.8" strokeLinecap="round" />
-          <path d="M46 33 C52 34 55 39 58 38" fill="none" stroke="#2f7a4c" strokeWidth="2.4" strokeLinecap="round" />
-          <path d="M47 18 C52 14 56 16 55 21 C51 22 48 21 47 18 Z" fill="#52a870" stroke="#1f5c36" strokeWidth="1.2" />
-        </g>
-      )}
-
-      {type === 'NOPE' && (
-        /* Bold crimson STOP / NOPE seal with grumpy cat ears */
-        <g>
-          <path d="M22 20 L21 11 L29 16 Z M50 20 L51 11 L43 16 Z" fill="#9b3333" stroke="#5d1818" strokeWidth="1.2" strokeLinejoin="round" />
-          <circle cx="36" cy="30" r="16" fill="#9b3333" stroke="#5d1818" strokeWidth="1.8" />
-          <circle cx="36" cy="30" r="12.5" fill="none" stroke="#f7d88b" strokeWidth="1.4" strokeDasharray="3 2" />
-          <text x="36" y="34" textAnchor="middle" fontSize="11.5" fontWeight="800" fill="#fff7e6" fontFamily="serif">
-            NOPE
-          </text>
-        </g>
-      )}
-
-      {type === 'SKIP' && (
-        /* Swift leaping skip arrows */
-        <g>
-          <path d="M16 34 C22 18 39 16 49 27" fill="none" stroke="#2b5e8f" strokeWidth="4" strokeLinecap="round" />
-          <path d="M44 19 L52 28 L41 31" fill="none" stroke="#2b5e8f" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
-          <line x1="54" y1="16" x2="54" y2="40" stroke="#9b3333" strokeWidth="3.5" strokeLinecap="round" />
-        </g>
-      )}
-
-      {type === 'ATTACK' && (
-        /* Twin lightning bolts + 2x */
-        <g>
-          <path d="M27 11 L18 28 H27 L22 45 L37 24 H27 Z" fill="#c74322" stroke="#6e1e0c" strokeWidth="1.4" strokeLinejoin="round" />
-          <path d="M48 11 L39 28 H48 L43 45 L58 24 H48 Z" fill="#e69a2e" stroke="#784a0b" strokeWidth="1.4" strokeLinejoin="round" />
-        </g>
-      )}
-
-      {type === 'REVERSE' && (
-        /* Swirling double reverse arrows */
-        <g>
-          <path d="M20 24 C23 15 41 13 49 21" fill="none" stroke="#9b3333" strokeWidth="3.5" strokeLinecap="round" />
-          <path d="M45 14 L51 22 L42 24" fill="none" stroke="#9b3333" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M52 32 C49 41 31 43 23 35" fill="none" stroke="#c99232" strokeWidth="3.5" strokeLinecap="round" />
-          <path d="M27 42 L21 34 L30 32" fill="none" stroke="#c99232" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        </g>
-      )}
-
-      {type === 'SEE_FUTURE' && (
-        /* Crystal ball with 3 stars */
-        <g>
-          <circle cx="36" cy="26" r="14" fill="#8257b0" stroke="#452766" strokeWidth="1.8" />
-          <circle cx="31" cy="21" r="4" fill="#c7a8eb" opacity="0.7" />
-          <circle cx="39" cy="26" r="1.8" fill="#fae29c" />
-          <circle cx="33" cy="30" r="1.5" fill="#fae29c" />
-          <circle cx="42" cy="21" r="1.3" fill="#fff" />
-          <path d="M24 43 H48 L44 38 H28 Z" fill="#c99232" stroke="#6e4a10" strokeWidth="1.4" strokeLinejoin="round" />
-        </g>
-      )}
-
-      {type === 'SHUFFLE' && (
-        /* Fanned swirling deck */
-        <g>
-          <rect x="15" y="14" width="18" height="26" rx="3" fill="#fffaf0" stroke="#9b3333" strokeWidth="1.6" transform="rotate(-16 24 27)" />
-          <rect x="27" y="13" width="18" height="26" rx="3" fill="#fae8c8" stroke="#c99232" strokeWidth="1.6" />
-          <rect x="39" y="14" width="18" height="26" rx="3" fill="#fffaf0" stroke="#2b5e8f" strokeWidth="1.6" transform="rotate(16 48 27)" />
-        </g>
-      )}
-
-      {type === 'DRAW_BOTTOM' && (
-        /* Deck with arrow drawing from the bottom */
-        <g>
-          <rect x="20" y="10" width="32" height="10" rx="2.5" fill="#e8d8b7" stroke="#8a6c43" strokeWidth="1.4" />
-          <rect x="20" y="18" width="32" height="10" rx="2.5" fill="#f3e6ca" stroke="#8a6c43" strokeWidth="1.4" />
-          <rect x="20" y="26" width="32" height="11" rx="2.5" fill="#9b3333" stroke="#5c1717" strokeWidth="1.5" />
-          <path d="M36 39 V47 M31 43 L36 48 L41 43" fill="none" stroke="#3a2a1e" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-        </g>
-      )}
-
-      {type === 'FAVOR' && (
-        /* Ribbon-tied café gift box */
-        <g>
-          <rect x="20" y="21" width="32" height="23" rx="3.5" fill="#fffaf0" stroke="#9b3333" strokeWidth="1.8" />
-          <rect x="33" y="21" width="6" height="23" fill="#9b3333" />
-          <rect x="20" y="29" width="32" height="5" fill="#c99232" />
-          <path d="M36 21 C30 12 22 14 26 21 M36 21 C42 12 50 14 46 21" fill="none" stroke="#9b3333" strokeWidth="2.4" strokeLinecap="round" />
-        </g>
-      )}
-
-      {type === 'CAT_BARISTA' && (
-        /* Barista cat with tiny espresso cup */
-        <g>
-          <path d="M22 25 L20 14 L29 20 Z M44 25 L46 14 L37 20 Z" fill="#6b4b35" />
-          <circle cx="33" cy="29" r="12" fill="#7c5840" stroke="#422c1d" strokeWidth="1.4" />
-          <circle cx="29" cy="28" r="2" fill="#fff" />
-          <circle cx="37" cy="28" r="2" fill="#fff" />
-          <circle cx="29" cy="28" r="1" fill="#1e1510" />
-          <circle cx="37" cy="28" r="1" fill="#1e1510" />
-          <rect x="44" y="31" width="12" height="11" rx="3" fill="#fcf5e6" stroke="#9b3333" strokeWidth="1.4" />
-          <path d="M48 28 C47 26 49 25 48 23" fill="none" stroke="#c99232" strokeWidth="1.5" strokeLinecap="round" />
-        </g>
-      )}
-
-      {type === 'CAT_CROISSANT' && (
-        /* Golden crescent croissant cat curled up */
-        <g>
-          <path d="M16 35 C18 19 32 14 45 18 C54 21 57 31 53 39 C47 34 38 33 30 36 C24 38 19 39 16 35 Z" fill="#d99a3c" stroke="#7d4e11" strokeWidth="1.6" />
-          <path d="M27 20 L25 13 L32 17 Z M40 19 L43 13 L45 19 Z" fill="#c78328" stroke="#7d4e11" strokeWidth="1.2" />
-          <path d="M31 26 Q33 24 35 26 M39 26 Q41 24 43 26" fill="none" stroke="#4d2d07" strokeWidth="1.6" strokeLinecap="round" />
-        </g>
-      )}
-
-      {type === 'CAT_WIZARD' && (
-        /* Black cat wearing starry wizard hat */
-        <g>
-          <circle cx="36" cy="35" r="11" fill="#2c2420" stroke="#0f0b0a" strokeWidth="1.4" />
-          <path d="M22 28 L36 8 L50 28 Z" fill="#2b4c7a" stroke="#182c4a" strokeWidth="1.5" strokeLinejoin="round" />
-          <ellipse cx="36" cy="28" rx="17" ry="3.5" fill="#2b4c7a" stroke="#d9ae5b" strokeWidth="1.3" />
-          <circle cx="36" cy="19" r="2" fill="#fae08c" />
-          <circle cx="32" cy="35" r="2" fill="#fae08c" />
-          <circle cx="40" cy="35" r="2" fill="#fae08c" />
-        </g>
-      )}
-
-      {type === 'CAT_NAP' && (
-        /* Sleepy ginger cat peeking out of a porcelain teacup */
-        <g>
-          <path d="M26 24 L25 15 L32 20 Z M46 24 L47 15 L40 20 Z" fill="#d97b38" />
-          <circle cx="36" cy="25" r="9.5" fill="#e38a46" stroke="#854516" strokeWidth="1.3" />
-          <path d="M31 25 Q33 27 35 25 M37 25 Q39 27 41 25" fill="none" stroke="#522609" strokeWidth="1.5" strokeLinecap="round" />
-          <path d="M22 28 H50 V37 C50 43 44 46 36 46 C28 46 22 43 22 37 Z" fill="#fcf5e6" stroke="#7c5d3a" strokeWidth="1.6" />
-          <path d="M50 31 H53 C55 31 56 32.5 56 34.5 C56 36.5 55 38 53 38 H50" fill="none" stroke="#7c5d3a" strokeWidth="2" strokeLinecap="round" />
-        </g>
-      )}
-
-      {type === 'CAT_MATCHA' && (
-        /* Cute creamy-white cat with matcha green bowl & tea leaf */
-        <g>
-          <path d="M25 22 L24 12 L32 18 Z M47 22 L48 12 L40 18 Z" fill="#f3ebd8" stroke="#6c563f" strokeWidth="1.3" strokeLinejoin="round" />
-          <circle cx="36" cy="25" r="10" fill="#fbf6e9" stroke="#6c563f" strokeWidth="1.4" />
-          <circle cx="32.5" cy="24" r="1.5" fill="#2a1e14" />
-          <circle cx="39.5" cy="24" r="1.5" fill="#2a1e14" />
-          <path d="M34 27.5 Q36 29.2 38 27.5" fill="none" stroke="#6c563f" strokeWidth="1.3" strokeLinecap="round" />
-          <path d="M21 31 H51 C51 41 44.5 46 36 46 C27.5 46 21 41 21 31 Z" fill="#4f8a57" stroke="#2c5432" strokeWidth="1.5" />
-          <ellipse cx="36" cy="31" rx="15" ry="3.2" fill="#7fc27d" stroke="#2c5432" strokeWidth="1.2" />
-          <path d="M46 15 C51 12 54 15 51 19 C49 21 46 19 46 15 Z" fill="#5da65d" stroke="#2c5432" strokeWidth="1.1" />
-        </g>
-      )}
-    </svg>
+    <img
+      src={src}
+      alt={type}
+      className="ec-tarot-img"
+      draggable={false}
+      loading="eager"
+    />
   );
 }

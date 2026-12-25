@@ -104,48 +104,48 @@ export const EC_CARD_META = {
     kind: 'action',
   },
   CAT_BARISTA: {
-    name: 'Barista Cat',
-    tag: '🐾 2× PAIR',
+    name: 'Espresso Seal',
+    tag: '2× PAIR',
     mini: '2× Steal card',
     tone: 'cat',
     sortRank: 30,
-    short: 'Play 2 matching Barista Cats to steal a random card from any player!',
+    short: 'Play 2 matching Espresso Seal cards to steal a random card from any player!',
     kind: 'cat',
   },
   CAT_CROISSANT: {
-    name: 'Croissant Cat',
-    tag: '🐾 2× PAIR',
+    name: 'Croissant Seal',
+    tag: '2× PAIR',
     mini: '2× Steal card',
     tone: 'cat',
     sortRank: 31,
-    short: 'Play 2 matching Croissant Cats to steal a random card from any player!',
+    short: 'Play 2 matching Croissant Seal cards to steal a random card from any player!',
     kind: 'cat',
   },
   CAT_WIZARD: {
-    name: 'Wizard Cat',
-    tag: '🐾 2× PAIR',
+    name: 'Arcana Seal',
+    tag: '2× PAIR',
     mini: '2× Steal card',
     tone: 'cat',
     sortRank: 32,
-    short: 'Play 2 matching Wizard Cats to steal a random card from any player!',
+    short: 'Play 2 matching Arcana Seal cards to steal a random card from any player!',
     kind: 'cat',
   },
   CAT_NAP: {
-    name: 'Teacup Cat',
-    tag: '🐾 2× PAIR',
+    name: 'Teacup Seal',
+    tag: '2× PAIR',
     mini: '2× Steal card',
     tone: 'cat',
     sortRank: 33,
-    short: 'Play 2 matching Teacup Cats to steal a random card from any player!',
+    short: 'Play 2 matching Teacup Seal cards to steal a random card from any player!',
     kind: 'cat',
   },
   CAT_MATCHA: {
-    name: 'Matcha Cat',
-    tag: '🐾 2× PAIR',
+    name: 'Matcha Seal',
+    tag: '2× PAIR',
     mini: '2× Steal card',
     tone: 'cat',
     sortRank: 34,
-    short: '6–8P bonus breed! Play 2 matching Matcha Cats to steal a random card from any player!',
+    short: '6–8P bonus seal! Play 2 matching Matcha Seal cards to steal a random card from any player!',
     kind: 'cat',
   },
 };
@@ -1525,30 +1525,42 @@ export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onA
                           .filter(Boolean)
                           .join(' ')}
                       >
-                        <span className="ec-card-ribbon">{meta.tag}</span>
-                        <button
-                          type="button"
-                          className="mini-info-btn ec-card-info"
-                          title={`What does ${meta.name} do?`}
-                          aria-label={`Explain ${meta.name}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedIdx(null);
-                            setInfoIdx(isInfoOpen ? null : origIdx);
-                          }}
-                        >
-                          ?
-                        </button>
-                        <div className="ec-card-body">
-                          <ExplodingCatCardArt type={cardKey} />
-                          <span className="ec-card-name">{meta.name}</span>
-                          {meta.kind === 'cat' ? (
-                            <span className={`ec-pair-pill ${pairReady ? 'is-ready' : ''}`}>
-                              {pairReady ? `✓ Pair (${sameCount})` : `${sameCount} / 2 to steal`}
-                            </span>
-                          ) : (
-                            <span className="ec-card-mini">{meta.mini}</span>
-                          )}
+                        <div className="ec-card-inner-frame">
+                          <div className="ec-card-top-bar">
+                            <span className="ec-card-crest" />
+                            <span className="ec-card-ribbon">{meta.tag}</span>
+                            <button
+                              type="button"
+                              className="ec-card-q"
+                              title={`What does ${meta.name} do?`}
+                              aria-label={`Explain ${meta.name}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedIdx(null);
+                                setInfoIdx(isInfoOpen ? null : origIdx);
+                              }}
+                            >
+                              ?
+                            </button>
+                          </div>
+
+                          <div className="ec-card-art-window">
+                            <ExplodingCatCardArt type={cardKey} />
+                          </div>
+
+                          <div className="ec-card-nameplate">
+                            <span className="ec-card-name">{meta.name}</span>
+                          </div>
+
+                          <div className="ec-card-footer-box">
+                            {meta.kind === 'cat' ? (
+                              <span className={`ec-pair-pill ${pairReady ? 'is-ready' : ''}`}>
+                                {pairReady ? `✓ Pair (${sameCount})` : `${sameCount} / 2 Pair`}
+                              </span>
+                            ) : (
+                              <span className="ec-card-mini">{meta.mini}</span>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </div>

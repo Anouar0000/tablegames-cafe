@@ -745,7 +745,9 @@ export default function App() {
                           <article
                             key={g.id}
                             className={`card game-tile ${lockedByCount ? 'is-2p-locked' : ''} ${
-                              g.id === 'cafe-escape' ? 'has-cover-banner' : ''
+                              g.id === 'cafe-escape' || g.id === 'exploding-cats'
+                                ? 'has-cover-banner'
+                                : ''
                             }`}
                           >
                             {g.id === 'cafe-escape' && (
@@ -753,6 +755,13 @@ export default function App() {
                                 <img src="/escape/front-counter.jpg" alt="" />
                                 <img src="/escape/clockmaker-study.jpg" alt="" />
                                 <img src="/escape/museum-gallery.jpg" alt="" />
+                              </div>
+                            )}
+                            {g.id === 'exploding-cats' && (
+                              <div className="game-tile-banner" aria-hidden="true">
+                                <img src="/cards/ec/bomb.jpg" alt="" />
+                                <img src="/cards/ec/back.jpg" alt="" />
+                                <img src="/cards/ec/see-future.jpg" alt="" />
                               </div>
                             )}
                             <div className="game-tile-top">
