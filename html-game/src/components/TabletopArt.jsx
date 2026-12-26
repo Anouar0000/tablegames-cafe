@@ -140,82 +140,38 @@ export function GameEmblem({ gameId, size = 48 }) {
 }
 
 /* ==========================================================================
-   REAL ILLUSTRATED PLAYING-CARD ART FOR LIAR'S CAFÉ
+   DARK-FOLKLORE OBSIDIAN & GOLD FILIGREE ART FOR LIAR'S CAFÉ
    ========================================================================== */
+const LIARS_ART_PATHS = {
+  KING: '/cards/liars/king.jpg',
+  QUEEN: '/cards/liars/queen.jpg',
+  ACE: '/cards/liars/ace.jpg',
+  JOKER: '/cards/liars/joker.jpg',
+  BACK: '/cards/liars/back.jpg',
+};
+
 export function LiarsCardArt({ cardKey }) {
-  if (cardKey === 'KING') {
+  const src = LIARS_ART_PATHS[cardKey] || LIARS_ART_PATHS.BACK;
+  if (cardKey === 'BACK' || !LIARS_ART_PATHS[cardKey]) {
     return (
-      <svg viewBox="0 0 80 86" className="liar-card-svg" aria-hidden="true">
-        <rect x="5" y="5" width="70" height="76" rx="8" fill="#fdf6e7" stroke="#d2a858" strokeWidth="1.6" />
-        <path d="M18 52 L22 30 L32 41 L40 24 L48 41 L58 30 L62 52 Z" fill="#c99232" stroke="#6b440e" strokeWidth="2" strokeLinejoin="round" />
-        <rect x="20" y="54" width="40" height="7" rx="3" fill="#9b3333" stroke="#5d1717" strokeWidth="1.5" />
-        <circle cx="40" cy="20" r="3.5" fill="#9b3333" />
-        <circle cx="22" cy="27" r="2.8" fill="#9b3333" />
-        <circle cx="58" cy="27" r="2.8" fill="#9b3333" />
-        <circle cx="40" cy="46" r="3.5" fill="#faf0d7" />
-        <path d="M30 68 H50" stroke="#c99232" strokeWidth="2" strokeLinecap="round" />
-      </svg>
+      <img
+        src={LIARS_ART_PATHS.BACK}
+        alt="Liar’s Café card back"
+        className="liar-card-back-img"
+        draggable={false}
+        loading="eager"
+      />
     );
   }
 
-  if (cardKey === 'QUEEN') {
-    return (
-      <svg viewBox="0 0 80 86" className="liar-card-svg" aria-hidden="true">
-        <rect x="5" y="5" width="70" height="76" rx="8" fill="#fdf6e7" stroke="#d2a858" strokeWidth="1.6" />
-        <path d="M22 44 C26 28 34 24 40 20 C46 24 54 28 58 44 Z" fill="none" stroke="#c99232" strokeWidth="2.4" strokeLinejoin="round" />
-        <circle cx="40" cy="18" r="3.2" fill="#e6bd64" stroke="#855a12" strokeWidth="1.2" />
-        <circle cx="28" cy="27" r="2.4" fill="#e6bd64" stroke="#855a12" strokeWidth="1" />
-        <circle cx="52" cy="27" r="2.4" fill="#e6bd64" stroke="#855a12" strokeWidth="1" />
-        {/* Stylized crimson Tudor rose */}
-        <circle cx="40" cy="52" r="13" fill="#9b3333" stroke="#5e1919" strokeWidth="1.6" />
-        <circle cx="40" cy="52" r="7.5" fill="#c74a4a" />
-        <circle cx="40" cy="52" r="3.5" fill="#f7d88b" />
-        <path d="M24 62 Q30 57 34 62 M56 62 Q50 57 46 62" fill="none" stroke="#357a4c" strokeWidth="2.4" strokeLinecap="round" />
-      </svg>
-    );
-  }
-
-  if (cardKey === 'ACE') {
-    return (
-      <svg viewBox="0 0 80 86" className="liar-card-svg" aria-hidden="true">
-        <rect x="5" y="5" width="70" height="76" rx="8" fill="#fdf6e7" stroke="#d2a858" strokeWidth="1.6" />
-        <path d="M40 16 C40 16 61 35 61 48 C61 56 54 61 47 59 C44 58 42 56 41 54 C42 61 46 66 50 69 H30 C34 66 38 61 39 54 C38 56 36 58 33 59 C26 61 19 56 19 48 C19 35 40 16 40 16 Z" fill="#3a2a1e" stroke="#c99232" strokeWidth="1.8" strokeLinejoin="round" />
-        <path d="M40 30 L45 40 L40 48 L35 40 Z" fill="#e5ba62" />
-      </svg>
-    );
-  }
-
-  if (cardKey === 'JOKER') {
-    return (
-      <svg viewBox="0 0 80 86" className="liar-card-svg" aria-hidden="true">
-        <defs>
-          <linearGradient id="joker-bg" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#fff3cf" />
-            <stop offset="100%" stopColor="#f2d68d" />
-          </linearGradient>
-        </defs>
-        <rect x="5" y="5" width="70" height="76" rx="8" fill="url(#joker-bg)" stroke="#b88122" strokeWidth="2" />
-        {/* Jester 3-point hat */}
-        <path d="M22 54 C20 38 26 26 34 34 C37 22 43 22 46 34 C54 26 60 38 58 54 Z" fill="#9b3333" stroke="#5a1818" strokeWidth="1.8" strokeLinejoin="round" />
-        <path d="M40 24 C40 34 40 44 40 54" stroke="#f5d27a" strokeWidth="2" />
-        <circle cx="20" cy="31" r="4" fill="#e8b84e" stroke="#7a4e0f" strokeWidth="1.4" />
-        <circle cx="40" cy="18" r="4.2" fill="#e8b84e" stroke="#7a4e0f" strokeWidth="1.4" />
-        <circle cx="60" cy="31" r="4" fill="#e8b84e" stroke="#7a4e0f" strokeWidth="1.4" />
-        <rect x="21" y="54" width="38" height="6" rx="3" fill="#3a2a1e" />
-        <path d="M40 64 L42 69 L47 69 L43 72 L44.5 77 L40 74 L35.5 77 L37 72 L33 69 L38 69 Z" fill="#9b3333" />
-      </svg>
-    );
-  }
-
-  // Ornate Face-Down Card Back
   return (
-    <svg viewBox="0 0 64 84" className="liar-card-back-svg" aria-hidden="true">
-      <rect x="2" y="2" width="60" height="80" rx="8" fill="#8b2929" stroke="#ddb462" strokeWidth="2.4" />
-      <rect x="7" y="7" width="50" height="70" rx="4.5" fill="none" stroke="#f2d590" strokeOpacity="0.6" strokeWidth="1.2" />
-      <path d="M32 18 L48 42 L32 66 L16 42 Z" fill="none" stroke="#f2d590" strokeWidth="1.6" />
-      <path d="M32 28 L40 42 L32 56 L24 42 Z" fill="#d4a44a" />
-      <circle cx="32" cy="42" r="3.5" fill="#7a2020" />
-    </svg>
+    <img
+      src={src}
+      alt={cardKey}
+      className="liar-card-img"
+      draggable={false}
+      loading="eager"
+    />
   );
 }
 

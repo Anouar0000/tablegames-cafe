@@ -645,7 +645,9 @@ function LiarsCafeSpectator({ room, game, playerOrder, players, nameOf }) {
                 <span className="pile-count-badge">{game.pileCount}</span>
               </>
             ) : (
-              <div className="pile-table-emblem">{tableMeta.symbol}</div>
+              <div className="pile-table-sigil">
+                <LiarsCardArt cardKey={game.tableCard} />
+              </div>
             )}
           </div>
 
@@ -727,19 +729,33 @@ function LiarsCafeSpectator({ room, game, playerOrder, players, nameOf }) {
             <div className="flipped-cards-row">
               {normalizeList(game.callOutcome.cards).map((c, idx) => {
                 const meta = CARD_SYMBOLS[c] || CARD_SYMBOLS.KING;
-                const valid = c === game.tableCard || c === 'JOKER';
+                const isJoker = c === 'JOKER';
+                const valid = c === game.tableCard || isJoker;
                 return (
                   <div
                     key={`${c}-${idx}`}
                     style={{ animationDelay: `${idx * 110}ms` }}
-                    className={`liar-card is-flipped ${valid ? 'is-valid-flip' : 'is-lie-flip'}`}
+                    className={`liar-card is-flipped ${
+                      valid ? (isJoker ? 'is-joker is-valid-flip' : 'is-truth is-valid-flip') : 'is-bluff is-lie-flip'
+                    }`}
                   >
-                    <span className="liar-card-corner">{meta.badge}</span>
-                    <LiarsCardArt cardKey={c} />
-                    <span className="liar-card-name">{meta.label}</span>
-                    <span className={`pill ${valid ? 'pill-success' : 'pill-danger'}`}>
-                      {valid ? 'Truth ✓' : 'LIE! ✕'}
-                    </span>
+                    <div className="liar-card-inner-frame">
+                      <div className="liar-card-top-bar">
+                        <span className="liar-card-badge">{meta.badge}</span>
+                        <span className="liar-card-ribbon">{valid ? 'TRUTH ✓' : 'LIE! ✕'}</span>
+                      </div>
+                      <div className="liar-card-art-window">
+                        <LiarsCardArt cardKey={c} />
+                      </div>
+                      <div className="liar-card-nameplate">
+                        <span className="liar-card-name">{meta.label}</span>
+                      </div>
+                      <div className="liar-card-footer-box">
+                        <span className="liar-card-mini">
+                          {isJoker ? 'Wild card' : valid ? 'Honest card' : 'Caught bluffing!'}
+                        </span>
+                      </div>
+                    </div>
                   </div>
                 );
               })}

@@ -525,7 +525,9 @@ export function LiarsTavernGame({ room, uid, onExitToLobby, onActivity }) {
                   <span className="pile-count-badge">{game.pileCount}</span>
                 </>
               ) : (
-                <div className="pile-table-emblem">{tableMeta.symbol}</div>
+                <div className="pile-table-sigil">
+                  <LiarsCardArt cardKey={game.tableCard} />
+                </div>
               )}
             </div>
             <div className="pile-table-info">
@@ -604,8 +606,10 @@ export function LiarsTavernGame({ room, uid, onExitToLobby, onActivity }) {
                 {myHand.map((cardKey, idx) => {
                   const meta = CARD_META[cardKey] || CARD_META.KING;
                   const isSelected = selectedIndices.includes(idx);
-                  const isTruth = cardKey === game.tableCard || cardKey === 'JOKER';
+                  const isJoker = cardKey === 'JOKER';
+                  const isTruth = cardKey === game.tableCard || isJoker;
                   const locked = !isMyTurn || mustCallLiar;
+                  const topLabel = isJoker ? '★ WILD' : isTruth ? '✓ MATCH' : 'BLUFF';
 
                   return (
                     <button
@@ -616,16 +620,32 @@ export function LiarsTavernGame({ room, uid, onExitToLobby, onActivity }) {
                       className={[
                         'liar-card',
                         isSelected ? 'is-selected' : '',
-                        isTruth ? 'is-truth' : '',
-                        cardKey === 'JOKER' ? 'is-joker' : '',
+                        isJoker ? 'is-joker' : isTruth ? 'is-truth' : 'is-bluff',
                       ]
                         .filter(Boolean)
                         .join(' ')}
                     >
-                      <span className="liar-card-corner">{meta.badge}</span>
-                      <LiarsCardArt cardKey={cardKey} />
-                      <span className="liar-card-name">{meta.label}</span>
-                      {isTruth && <span className="liar-truth-tag">Matches</span>}
+                      <div className="liar-card-inner-frame">
+                        <div className="liar-card-top-bar">
+                          <span className="liar-card-badge">{meta.badge}</span>
+                          <span className="liar-card-ribbon">{topLabel}</span>
+                        </div>
+                        <div className="liar-card-art-window">
+                          <LiarsCardArt cardKey={cardKey} />
+                        </div>
+                        <div className="liar-card-nameplate">
+                          <span className="liar-card-name">{meta.label}</span>
+                        </div>
+                        <div className="liar-card-footer-box">
+                          <span className="liar-card-mini">
+                            {isJoker
+                              ? 'Always valid'
+                              : isTruth
+                              ? 'Matches table'
+                              : 'Bluff card'}
+                          </span>
+                        </div>
+                      </div>
                     </button>
                   );
                 })}
@@ -673,19 +693,33 @@ export function LiarsTavernGame({ room, uid, onExitToLobby, onActivity }) {
             <div className="flipped-cards-row">
               {normalizeList(game.callOutcome.cards).map((c, idx) => {
                 const meta = CARD_META[c] || CARD_META.KING;
-                const valid = c === game.tableCard || c === 'JOKER';
+                const isJoker = c === 'JOKER';
+                const valid = c === game.tableCard || isJoker;
                 return (
                   <div
                     key={`${c}-${idx}`}
                     style={{ animationDelay: `${idx * 110}ms` }}
-                    className={`liar-card is-flipped ${valid ? 'is-valid-flip' : 'is-lie-flip'}`}
+                    className={`liar-card is-flipped ${
+                      valid ? (isJoker ? 'is-joker is-valid-flip' : 'is-truth is-valid-flip') : 'is-bluff is-lie-flip'
+                    }`}
                   >
-                    <span className="liar-card-corner">{meta.badge}</span>
-                    <LiarsCardArt cardKey={c} />
-                    <span className="liar-card-name">{meta.label}</span>
-                    <span className={`pill ${valid ? 'pill-success' : 'pill-danger'}`}>
-                      {valid ? 'Truth ✓' : 'LIE! ✕'}
-                    </span>
+                    <div className="liar-card-inner-frame">
+                      <div className="liar-card-top-bar">
+                        <span className="liar-card-badge">{meta.badge}</span>
+                        <span className="liar-card-ribbon">{valid ? 'TRUTH ✓' : 'LIE! ✕'}</span>
+                      </div>
+                      <div className="liar-card-art-window">
+                        <LiarsCardArt cardKey={c} />
+                      </div>
+                      <div className="liar-card-nameplate">
+                        <span className="liar-card-name">{meta.label}</span>
+                      </div>
+                      <div className="liar-card-footer-box">
+                        <span className="liar-card-mini">
+                          {isJoker ? 'Wild card' : valid ? 'Honest card' : 'Caught bluffing!'}
+                        </span>
+                      </div>
+                    </div>
                   </div>
                 );
               })}

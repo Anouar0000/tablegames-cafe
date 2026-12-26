@@ -870,7 +870,9 @@ export default function App() {
                           <article
                             key={g.id}
                             className={`card game-tile ${lockedByCount ? 'is-2p-locked' : ''} ${
-                              g.id === 'cafe-escape' || g.id === 'exploding-cats'
+                              g.id === 'cafe-escape' ||
+                              g.id === 'exploding-cats' ||
+                              g.id === 'liars-tavern'
                                 ? 'has-cover-banner'
                                 : ''
                             }`}
@@ -887,6 +889,13 @@ export default function App() {
                                 <img src="/cards/ec/bomb.jpg" alt="" />
                                 <img src="/cards/ec/back.jpg" alt="" />
                                 <img src="/cards/ec/see-future.jpg" alt="" />
+                              </div>
+                            )}
+                            {g.id === 'liars-tavern' && (
+                              <div className="game-tile-banner" aria-hidden="true">
+                                <img src="/cards/liars/king.jpg" alt="" />
+                                <img src="/cards/liars/back.jpg" alt="" />
+                                <img src="/cards/liars/joker.jpg" alt="" />
                               </div>
                             )}
                             <div className="game-tile-top">
