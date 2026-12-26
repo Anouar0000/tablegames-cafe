@@ -668,6 +668,16 @@ export async function updateRoomPublic(code, updaterFn) {
 }
 
 export async function savePlayerSecret(code, uid, secret) {
+  try {
+    if (secret === null) {
+      sessionStorage.removeItem(`${LOCAL_SECRET_PREFIX}${code}_${uid}`);
+    } else {
+      sessionStorage.setItem(`${LOCAL_SECRET_PREFIX}${code}_${uid}`, JSON.stringify(secret));
+    }
+  } catch {
+    // ignore storage errors
+  }
+
   if (isFirebaseConfigured) {
     const { db, rtdb } = await getFirebaseServices();
     await rtdb.set(rtdb.ref(db, `rooms/${code}/secrets/${uid}`), stripUndefined(secret));
@@ -682,20 +692,28 @@ export async function savePlayerSecret(code, uid, secret) {
         body: JSON.stringify(secret),
       }
     );
-    return;
-  }
-  if (secret === null) {
-    sessionStorage.removeItem(`${LOCAL_SECRET_PREFIX}${code}_${uid}`);
-  } else {
-    sessionStorage.setItem(`${LOCAL_SECRET_PREFIX}${code}_${uid}`, JSON.stringify(secret));
   }
 }
 
 export async function loadPlayerSecret(code, uid) {
+  const readLocalFallback = () => {
+    try {
+      const raw = sessionStorage.getItem(`${LOCAL_SECRET_PREFIX}${code}_${uid}`);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  };
+
   if (isFirebaseConfigured) {
-    const { db, rtdb } = await getFirebaseServices();
-    const snap = await rtdb.get(rtdb.ref(db, `rooms/${code}/secrets/${uid}`));
-    return snap.exists() ? snap.val() : null;
+    try {
+      const { db, rtdb } = await getFirebaseServices();
+      const snap = await rtdb.get(rtdb.ref(db, `rooms/${code}/secrets/${uid}`));
+      if (snap.exists()) return snap.val();
+    } catch {
+      // fall through to local sessionStorage mirror
+    }
+    return readLocalFallback();
   }
   if (useLocalServer) {
     try {
@@ -703,18 +721,16 @@ export async function loadPlayerSecret(code, uid) {
         `/__local_rooms/${encodeURIComponent(code)}/secrets/${encodeURIComponent(uid)}`,
         { cache: 'no-store' }
       );
-      if (!res.ok) return null;
-      return await res.json();
+      if (res.ok) {
+        const data = await res.json();
+        if (data) return data;
+      }
     } catch {
-      return null;
+      // fall through to local sessionStorage mirror
     }
+    return readLocalFallback();
   }
-  try {
-    const raw = sessionStorage.getItem(`${LOCAL_SECRET_PREFIX}${code}_${uid}`);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
+  return readLocalFallback();
 }
 
 export async function sendChatMessage(code, uid, name, text) {

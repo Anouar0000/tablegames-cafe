@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ALL_FIVE_LETTER_WORDS } from '../data/morePacks';
 import { pickFreshOne } from '../lib/freshPicker';
 import { lookupEnglishWord } from '../lib/dictionaryLookup';
@@ -11,6 +11,17 @@ import {
 
 const ALPHABET_ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
 const MAX_GUESSES = 8;
+
+async function safeLookupWord(word, timeoutMs = 2200) {
+  try {
+    return await Promise.race([
+      lookupEnglishWord(word).catch(() => null),
+      new Promise((resolve) => setTimeout(() => resolve(null), timeoutMs)),
+    ]);
+  } catch {
+    return null;
+  }
+}
 
 let cachedValidWordSet = null;
 async function getValidWordSet() {
@@ -97,6 +108,9 @@ export function WordDuelGame({ room, uid, onExitToLobby, onActivity }) {
   const [guessDraft, setGuessDraft] = useState('');
   const [guessError, setGuessError] = useState('');
   const [showRules, setShowRules] = useState(false);
+  const [pendingStalled, setPendingStalled] = useState(false);
+  const evaluatingRef = useRef(false);
+  const revealingRef = useRef(false);
 
   // Pre-warm lazy 12,653-word English dictionary as soon as Word Duel opens
   useEffect(() => {
@@ -175,136 +189,200 @@ export function WordDuelGame({ room, uid, onExitToLobby, onActivity }) {
     uid,
   ]);
 
-  // Automatically evaluate opponent's incoming guess against MY secret word (real-time, zero turn wait!)
+  // Automatically evaluate opponent's incoming guess against MY secret word (with retry + timeout safety!)
   const handleEvaluateOpponent = async () => {
-    if (game.phase !== 'playing' || !oppPending) return;
-    let secret = mySecret;
-    if (!secret || secret.matchId !== game.matchId) {
-      secret = await loadPlayerSecret(room.code, uid);
-    }
-    if (!secret?.word) return;
+    if (game.phase !== 'playing' || !oppPending || evaluatingRef.current) return;
+    evaluatingRef.current = true;
+    try {
+      let secret = mySecret;
+      if (!secret || secret.matchId !== game.matchId) {
+        secret = await loadPlayerSecret(room.code, uid);
+        if (secret && secret.matchId === game.matchId) {
+          setMySecret(secret);
+        }
+      }
+      if (!secret?.word) return;
 
-    const guessWord = oppPending;
-    const statuses = evaluateGuess(guessWord, secret.word);
-    const solved = statuses.every((s) => s === 'correct');
-    const prevCount = normalizeList(game.guessesByPlayer?.[opponentId]).length + 1;
-    const willFinish = solved || (prevCount >= MAX_GUESSES && amIOut);
+      const guessWord = oppPending;
+      const statuses = evaluateGuess(guessWord, secret.word);
+      const solved = statuses.every((s) => s === 'correct');
+      const prevCount = normalizeList(game.guessesByPlayer?.[opponentId]).length + 1;
+      const willFinish = solved || (prevCount >= MAX_GUESSES && amIOut);
 
-    let revealedEntry = {
-      word: secret.word,
-      def: secret.def || '',
-      example: secret.example || '',
-      level: secret.level || 'English',
-    };
-    if (willFinish && !revealedEntry.def) {
-      const fetched = await lookupEnglishWord(secret.word);
-      revealedEntry = {
-        ...revealedEntry,
-        def: fetched?.def || 'Custom 5-letter word chosen for this duel.',
-        example: fetched?.example || '',
+      let revealedEntry = {
+        word: secret.word,
+        def: secret.def || '',
+        example: secret.example || '',
+        level: secret.level || 'English',
       };
-    }
+      if (willFinish && !revealedEntry.def) {
+        const fetched = await safeLookupWord(secret.word);
+        revealedEntry = {
+          ...revealedEntry,
+          def: fetched?.def || 'Custom 5-letter word chosen for this duel.',
+          example: fetched?.example || '',
+        };
+      }
 
+      await updateRoomPublic(room.code, (current) => {
+        if (!current?.game || current.game.phase !== 'playing') return current;
+        if (current.game.pendingByPlayer?.[opponentId] !== guessWord) return current;
+
+        const prevGuesses = normalizeList(current.game.guessesByPlayer?.[opponentId]);
+        const nextList = [...prevGuesses, { word: guessWord, statuses }];
+        const nextGuessesObj = {
+          ...(current.game.guessesByPlayer || {}),
+          [opponentId]: nextList,
+        };
+        const nextPendingObj = {
+          ...(current.game.pendingByPlayer || {}),
+          [opponentId]: null,
+        };
+        const nextExhausted = {
+          ...(current.game.exhausted || {}),
+          ...(!solved && nextList.length >= MAX_GUESSES ? { [opponentId]: true } : {}),
+        };
+
+        const bothExhausted = current.playerOrder.every((pid) => Boolean(nextExhausted[pid]));
+        const finishNow = solved || bothExhausted;
+
+        return {
+          ...current,
+          game: {
+            ...current.game,
+            phase: finishNow ? 'revealing' : 'playing',
+            guessesByPlayer: nextGuessesObj,
+            pendingByPlayer: nextPendingObj,
+            exhausted: nextExhausted,
+            winnerId: solved ? opponentId : null,
+            isDraw: !solved && bothExhausted,
+            revealedSecrets: finishNow
+              ? {
+                  ...(current.game.revealedSecrets || {}),
+                  [uid]: revealedEntry,
+                }
+              : current.game.revealedSecrets || {},
+          },
+        };
+      });
+    } catch {
+      // Retry loop below will automatically recover on transient network/transaction hiccups
+    } finally {
+      evaluatingRef.current = false;
+    }
+  };
+
+  // Run evaluation immediately AND auto-retry every 1.4s + on tab focus if oppPending hasn't cleared
+  useEffect(() => {
+    if (game.phase !== 'playing' || !oppPending) return undefined;
+    handleEvaluateOpponent();
+    const timer = setInterval(() => {
+      handleEvaluateOpponent();
+    }, 1400);
+    const onWake = () => {
+      if (document.visibilityState === 'visible') handleEvaluateOpponent();
+    };
+    document.addEventListener('visibilitychange', onWake);
+    window.addEventListener('focus', onWake);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onWake);
+      window.removeEventListener('focus', onWake);
+    };
+  }, [game.phase, oppPending, mySecret, room.code, game.matchId, opponentId]);
+
+  // Show a non-blocking Retry escape button if my own guess ever waits > 3.5s
+  useEffect(() => {
+    if (!myPending || game.phase !== 'playing') {
+      setPendingStalled(false);
+      return undefined;
+    }
+    const id = setTimeout(() => setPendingStalled(true), 3500);
+    return () => clearTimeout(id);
+  }, [myPending, game.phase]);
+
+  const handleCancelStalledPending = async () => {
+    const wordToRestore = myPending || '';
+    setPendingStalled(false);
     await updateRoomPublic(room.code, (current) => {
       if (!current?.game || current.game.phase !== 'playing') return current;
-      if (current.game.pendingByPlayer?.[opponentId] !== guessWord) return current;
-
-      const prevGuesses = normalizeList(current.game.guessesByPlayer?.[opponentId]);
-      const nextList = [...prevGuesses, { word: guessWord, statuses }];
-      const nextGuessesObj = {
-        ...(current.game.guessesByPlayer || {}),
-        [opponentId]: nextList,
-      };
-      const nextPendingObj = {
-        ...(current.game.pendingByPlayer || {}),
-        [opponentId]: null,
-      };
-      const nextExhausted = {
-        ...(current.game.exhausted || {}),
-        ...(!solved && nextList.length >= MAX_GUESSES ? { [opponentId]: true } : {}),
-      };
-
-      const bothExhausted = current.playerOrder.every((pid) => Boolean(nextExhausted[pid]));
-      const finishNow = solved || bothExhausted;
-
       return {
         ...current,
         game: {
           ...current.game,
-          phase: finishNow ? 'revealing' : 'playing',
-          guessesByPlayer: nextGuessesObj,
-          pendingByPlayer: nextPendingObj,
-          exhausted: nextExhausted,
-          winnerId: solved ? opponentId : null,
-          isDraw: !solved && bothExhausted,
-          revealedSecrets: finishNow
-            ? {
-                ...(current.game.revealedSecrets || {}),
-                [uid]: revealedEntry,
-              }
-            : current.game.revealedSecrets || {},
+          pendingByPlayer: {
+            ...(current.game.pendingByPlayer || {}),
+            [uid]: null,
+          },
         },
       };
     });
+    if (wordToRestore) setGuessDraft(wordToRestore);
   };
 
+  // Publish both secret words on reveal & save to Wordbook (with retry + timeout safety)
   useEffect(() => {
-    if (game.phase === 'playing' && oppPending) {
-      handleEvaluateOpponent();
-    }
-  }, [game.phase, oppPending, mySecret]);
+    if (game.phase !== 'revealing' || game.revealedSecrets?.[uid]) return undefined;
 
-  // Publish both secret words on reveal & save to Wordbook
-  useEffect(() => {
-    if (game.phase !== 'revealing' || game.revealedSecrets?.[uid]) return;
+    const runReveal = async () => {
+      if (revealingRef.current) return;
+      revealingRef.current = true;
+      try {
+        let secret = mySecret;
+        if (!secret || secret.matchId !== game.matchId) {
+          secret = await loadPlayerSecret(room.code, uid);
+        }
+        if (!secret?.word) return;
 
-    (async () => {
-      let secret = mySecret;
-      if (!secret || secret.matchId !== game.matchId) {
-        secret = await loadPlayerSecret(room.code, uid);
+        let entryDef = secret.def || '';
+        let entryExample = secret.example || '';
+        if (!entryDef) {
+          const fetched = await safeLookupWord(secret.word);
+          entryDef = fetched?.def || 'Custom 5-letter word chosen for this duel.';
+          entryExample = fetched?.example || '';
+        }
+
+        await updateRoomPublic(room.code, (current) => {
+          if (!current?.game || current.game.phase !== 'revealing') return current;
+          const nextRevealed = {
+            ...(current.game.revealedSecrets || {}),
+            [uid]: {
+              word: secret.word,
+              def: entryDef,
+              example: entryExample,
+              level: secret.level || 'English',
+            },
+          };
+          const allRevealed = current.playerOrder.every((id) => Boolean(nextRevealed[id]));
+          const wordEntries = Object.values(nextRevealed).map((entry) => ({
+            word: entry.word[0] + entry.word.slice(1).toLowerCase(),
+            def: entry.def,
+            example: entry.example,
+            level: entry.level || 'English',
+          }));
+
+          return {
+            ...current,
+            wordbook: allRevealed
+              ? mergeWordsIntoWordbook(current.wordbook, wordEntries)
+              : current.wordbook,
+            game: {
+              ...current.game,
+              revealedSecrets: nextRevealed,
+              phase: allRevealed ? 'finished' : 'revealing',
+            },
+          };
+        });
+      } catch {
+        // Retry timer below recovers automatically
+      } finally {
+        revealingRef.current = false;
       }
-      if (!secret?.word) return;
+    };
 
-      let entryDef = secret.def || '';
-      let entryExample = secret.example || '';
-      if (!entryDef) {
-        const fetched = await lookupEnglishWord(secret.word);
-        entryDef = fetched?.def || 'Custom 5-letter word chosen for this duel.';
-        entryExample = fetched?.example || '';
-      }
-
-      await updateRoomPublic(room.code, (current) => {
-        if (!current?.game || current.game.phase !== 'revealing') return current;
-        const nextRevealed = {
-          ...(current.game.revealedSecrets || {}),
-          [uid]: {
-            word: secret.word,
-            def: entryDef,
-            example: entryExample,
-            level: secret.level || 'English',
-          },
-        };
-        const allRevealed = current.playerOrder.every((id) => Boolean(nextRevealed[id]));
-        const wordEntries = Object.values(nextRevealed).map((entry) => ({
-          word: entry.word[0] + entry.word.slice(1).toLowerCase(),
-          def: entry.def,
-          example: entry.example,
-          level: entry.level || 'English',
-        }));
-
-        return {
-          ...current,
-          wordbook: allRevealed
-            ? mergeWordsIntoWordbook(current.wordbook, wordEntries)
-            : current.wordbook,
-          game: {
-            ...current.game,
-            revealedSecrets: nextRevealed,
-            phase: allRevealed ? 'finished' : 'revealing',
-          },
-        };
-      });
-    })();
+    runReveal();
+    const timer = setInterval(runReveal, 1600);
+    return () => clearInterval(timer);
   }, [game.phase, game.revealedSecrets, uid, mySecret, room.code, game.matchId]);
 
   const handleLockSecret = async (e, directWordObj = null) => {
@@ -605,7 +683,20 @@ export function WordDuelGame({ room, uid, onExitToLobby, onActivity }) {
                   {guessError && <p className="error-text">{guessError}</p>}
                 </div>
               ) : myPending ? (
-                <p className="muted-tiny">Checking “{myPending}”…</p>
+                <div className="sub-actions" style={{ alignItems: 'center' }}>
+                  <p className="muted-tiny" style={{ margin: 0 }}>
+                    Checking “{myPending}”…
+                  </p>
+                  {pendingStalled && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={handleCancelStalledPending}
+                    >
+                      ↻ Retry
+                    </button>
+                  )}
+                </div>
               ) : amIOut ? (
                 <p className="muted-tiny">
                   Out of guesses — watching {oppName} try to crack yours!
