@@ -8197,3 +8197,162 @@ option {
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
+
+/* ==========================================================================
+   EXPLODING CATS PRE-GAME SETUP & OPEN BOMB PLACEMENT TRACKER
+   ========================================================================== */
+.ec-setup-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border-radius: 14px;
+  background: var(--surface-soft);
+  border: 1.5px solid #b58c42;
+  box-shadow: var(--shadow-sm);
+}
+
+.ec-setup-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ec-setup-art {
+  width: 64px;
+  height: 64px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 2px solid #d4a34c;
+  background: #0d0b09;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.ec-setup-art .ec-tarot-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ec-setup-title {
+  font-size: 20px;
+}
+
+.ec-rule-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  text-align: left;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--surface-raised);
+  border: 1.5px solid var(--border);
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 150ms ease, background 150ms ease, box-shadow 150ms ease;
+}
+
+.ec-rule-toggle:hover {
+  border-color: #d4a34c;
+}
+
+.ec-rule-toggle.is-on {
+  border-color: #e0a846;
+  background: var(--gold-soft);
+  box-shadow: 0 0 0 2px rgba(224, 168, 70, 0.25);
+}
+
+.ec-rule-toggle-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ec-rule-toggle-copy strong {
+  font-size: 14.5px;
+}
+
+.ec-rule-toggle-copy span {
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.ec-switch-pill {
+  flex-shrink: 0;
+  min-width: 56px;
+  text-align: center;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  background: var(--surface-soft);
+  border: 1.5px solid var(--border);
+  color: var(--muted);
+}
+
+.ec-switch-pill.is-on {
+  background: linear-gradient(180deg, #328a58 0%, #21633d 100%);
+  border-color: #7ee3a8;
+  color: #f0fff6;
+  box-shadow: 0 2px 8px rgba(24, 90, 50, 0.4);
+}
+
+.ec-known-bomb-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: rgba(224, 168, 70, 0.2);
+  border: 1.5px solid #e0a846;
+  color: #fae3ab;
+  font-size: 12px;
+  line-height: 1.3;
+  margin-top: 2px;
+}
+
+.ec-known-bomb-badge.is-top-danger {
+  background: rgba(186, 40, 48, 0.38);
+  border-color: #f2747d;
+  color: #ffe8ea;
+  box-shadow: 0 0 12px rgba(242, 116, 125, 0.35);
+}
+
+.ec-defuse-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ec-defuse-picker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 220px;
+  max-width: 340px;
+}
+
+.ec-defuse-select {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .ec-defuse-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ec-defuse-picker {
+    max-width: none;
+  }
+}

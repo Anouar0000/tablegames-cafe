@@ -169,12 +169,19 @@ function getNextAliveUid(order, eliminatedList, afterUid, direction = 1) {
   return order.find((pid) => !elimSet.has(pid)) || order[0];
 }
 
+function formatBombSlot(idx, deckLen) {
+  if (idx <= 0) return '#1 (VERY TOP!)';
+  if (deckLen > 1 && idx >= deckLen - 1) return `#${deckLen} (Bottom)`;
+  return `#${idx + 1} from top`;
+}
+
 // Pure helper: resolves drawing 1 card from top or bottom for `actorUid`
 function applyDrawCard(current, actorUid, fromBottom = false) {
   const g = current.game;
   const curDeck = [...normalizeList(g.deck)];
   const curDiscard = [...normalizeList(g.discardPile)];
   const curElim = [...normalizeList(g.eliminated)];
+  const prevKnown = normalizeList(g.knownBombIndices).map(Number).filter((n) => !Number.isNaN(n));
   const curHands = {};
   for (const pid of current.playerOrder) {
     curHands[pid] = [...normalizeList(g.hands?.[pid])];
@@ -193,13 +200,18 @@ function applyDrawCard(current, actorUid, fromBottom = false) {
         turnsRemaining: 1,
         hands: curHands,
         discardPile: curDiscard.slice(-20),
+        knownBombIndices: [],
         pendingAction: null,
         peekInfo: null,
       },
     };
   }
 
+  const poppedIdx = fromBottom ? curDeck.length - 1 : 0;
   const drawn = fromBottom ? curDeck.pop() : curDeck.shift();
+  const nextKnown = fromBottom
+    ? prevKnown.filter((i) => i !== poppedIdx && i < curDeck.length)
+    : prevKnown.filter((i) => i > 0).map((i) => i - 1);
 
   // 1. Exploding Cat drawn!
   if (drawn === 'BOMB') {
@@ -218,6 +230,7 @@ function applyDrawCard(current, actorUid, fromBottom = false) {
           hands: curHands,
           deck: curDeck,
           discardPile: curDiscard.slice(-20),
+          knownBombIndices: nextKnown,
           pendingAction: null,
           pendingDefuse: { uid: actorUid },
           peekInfo: null,
@@ -255,6 +268,7 @@ function applyDrawCard(current, actorUid, fromBottom = false) {
         hands: curHands,
         deck: curDeck,
         discardPile: curDiscard.slice(-20),
+        knownBombIndices: nextKnown,
         eliminated: nextElim,
         pendingAction: null,
         peekInfo: null,
@@ -289,6 +303,7 @@ function applyDrawCard(current, actorUid, fromBottom = false) {
       hands: curHands,
       deck: curDeck,
       discardPile: curDiscard.slice(-20),
+      knownBombIndices: nextKnown,
       pendingAction: null,
       peekInfo: null,
       log: curLog.slice(-14),
@@ -438,13 +453,19 @@ function applyResolvedAction(current) {
 
   if (pa.cardType === 'SHUFFLE') {
     const shuffled = shuffleArray(curDeck);
-    curLog.push(`🔀 ${actorName} shuffled the draw deck!`);
+    const hadKnown = normalizeList(g.knownBombIndices).length > 0;
+    curLog.push(
+      hadKnown
+        ? `🔀 ${actorName} shuffled the draw deck — known Bomb spots are hidden again!`
+        : `🔀 ${actorName} shuffled the draw deck!`
+    );
     return {
       ...current,
       game: {
         ...g,
         phase: 'playing',
         deck: shuffled,
+        knownBombIndices: [],
         pendingAction: null,
         peekInfo: null,
         log: curLog.slice(-14),
@@ -487,12 +508,12 @@ function applyResolvedAction(current) {
   };
 }
 
-export function createInitialExplodingCatsState(playerOrder) {
+function buildExplodingCatsMatch(playerOrder, publicBombPlacement = false) {
   const count = playerOrder.length;
   const isLargeTable = count >= 6;
 
-  // 2–5P: 6 total Defuse (1 per player, rest in deck), 4 Nope, 4 See Future, 3 of every other Action, 4×4 Pair Cats
-  // 6–8P: 10 total Defuse (1 per player, rest in deck), 7 Nope, 7 See Future, 5 of every other Action, 5×5 Pair Cats (+ Matcha Cat)
+  // 2–5P: 6 total Defuse (1 per player, rest in deck), 4 Nope, 4 See Future, 3 of every other Action, 4×4 Pair Seals
+  // 6–8P: 10 total Defuse (1 per player, rest in deck), 7 Nope, 7 See Future, 5 of every other Action, 5×5 Pair Seals (+ Matcha Seal)
   const totalDefuses = isLargeTable ? 10 : 6;
   const nopeCount = isLargeTable ? 7 : 4;
   const futureCount = isLargeTable ? 7 : 4;
@@ -536,7 +557,9 @@ export function createInitialExplodingCatsState(playerOrder) {
   return {
     type: 'exploding-cats',
     matchId: 'ec-' + Date.now(),
-    phase: 'playing', // 'playing' | 'nope_window' | 'favor' | 'defuse' | 'finished'
+    phase: 'playing', // 'setup' | 'playing' | 'nope_window' | 'favor' | 'defuse' | 'finished'
+    publicBombPlacement: Boolean(publicBombPlacement),
+    knownBombIndices: [],
     turnUid: starterUid,
     direction: 1,
     turnsRemaining: 1,
@@ -552,8 +575,33 @@ export function createInitialExplodingCatsState(playerOrder) {
     log: [
       `Match started with ${count} players and ${bombCount} Exploding Cat${
         bombCount > 1 ? 's' : ''
-      } hidden in the deck!`,
+      } hidden in the deck!${
+        publicBombPlacement ? ' (👁 Open Bomb Placement ON)' : ''
+      }`,
     ],
+  };
+}
+
+export function createInitialExplodingCatsState(playerOrder, publicBombPlacement = false) {
+  return {
+    type: 'exploding-cats',
+    matchId: 'ec-' + Date.now(),
+    phase: 'setup',
+    publicBombPlacement: Boolean(publicBombPlacement),
+    knownBombIndices: [],
+    turnUid: playerOrder[0] || null,
+    direction: 1,
+    turnsRemaining: 1,
+    hands: {},
+    deck: [],
+    discardPile: [],
+    eliminated: [],
+    pendingAction: null,
+    pendingFavor: null,
+    pendingDefuse: null,
+    peekInfo: null,
+    winnerId: null,
+    log: [],
   };
 }
 
@@ -565,6 +613,7 @@ export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onA
   const [showRules, setShowRules] = useState(false);
   const [nopeMsLeft, setNopeMsLeft] = useState(NOPE_WINDOW_MS);
   const [peekDismissedSig, setPeekDismissedSig] = useState('');
+  const [bombSpotChoice, setBombSpotChoice] = useState('1');
 
   const playerOrder = room.playerOrder;
   const eliminated = normalizeList(game.eliminated);
@@ -597,7 +646,10 @@ export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onA
   );
 
   const bombsInDeck = deck.filter((c) => c === 'BOMB').length;
-  const bombRiskPct = deck.length > 0 ? Math.round((bombsInDeck / deck.length) * 100) : 0;
+  const knownBombIndices = normalizeList(game.knownBombIndices)
+    .map(Number)
+    .filter((n) => !Number.isNaN(n) && n >= 0 && n < deck.length)
+    .sort((a, b) => a - b);
   const topDiscard = discardPile[discardPile.length - 1] || null;
 
   const selectedCard = selectedIdx !== null ? myHand[selectedIdx] : null;
@@ -615,6 +667,9 @@ export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onA
     setSelectedIdx(null);
     setInfoIdx(null);
     setTargetUid('');
+    if (game.phase === 'defuse') {
+      setBombSpotChoice(deck.length > 0 ? '1' : '0');
+    }
   }, [game.phase, game.turnUid, myHand.length]);
 
   // Close compact card context menu / info bubble when clicking outside any card slot
@@ -708,7 +763,9 @@ export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onA
       onActivity('Exploded 💥 (watching)');
       return;
     }
-    if (game.phase === 'nope_window') {
+    if (game.phase === 'setup') {
+      onActivity('Choosing match rules…');
+    } else if (game.phase === 'nope_window') {
       onActivity(canINopeNow ? 'Eyeing a Nope! card…' : 'Waiting on Nope window…');
     } else if (game.phase === 'defuse') {
       onActivity(isMyDefuse ? 'Hiding the Exploding Cat…' : 'Holding breath…');
@@ -930,6 +987,34 @@ export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onA
     });
   };
 
+  const handleTogglePublicBombs = async () => {
+    await updateRoomPublic(room.code, (current) => {
+      if (!current?.game || current.game.phase !== 'setup') return current;
+      return {
+        ...current,
+        game: {
+          ...current.game,
+          publicBombPlacement: !current.game.publicBombPlacement,
+        },
+      };
+    });
+  };
+
+  const handleStartMatch = async () => {
+    playCardFlip();
+    await updateRoomPublic(room.code, (current) => {
+      if (!current?.game || current.game.phase !== 'setup') return current;
+      const promoted = promoteSpectators(current);
+      return {
+        ...promoted,
+        game: buildExplodingCatsMatch(
+          promoted.playerOrder,
+          Boolean(current.game.publicBombPlacement)
+        ),
+      };
+    });
+  };
+
   const handleReinsertBomb = async (spot) => {
     if (!isMyDefuse) return;
     await updateRoomPublic(room.code, (current) => {
@@ -940,14 +1025,28 @@ export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onA
       const curDeck = [...normalizeList(g.deck)];
       const curElim = normalizeList(g.eliminated);
       let insertIdx = 0;
-      if (spot === 'top') insertIdx = 0;
-      else if (spot === 'second') insertIdx = Math.min(1, curDeck.length);
-      else if (spot === 'third') insertIdx = Math.min(2, curDeck.length);
-      else if (spot === 'middle') insertIdx = Math.floor(curDeck.length / 2);
-      else if (spot === 'bottom') insertIdx = curDeck.length;
-      else insertIdx = Math.floor(Math.random() * (curDeck.length + 1));
+      if (spot === 'top') {
+        insertIdx = 0;
+      } else if (spot === 'bottom') {
+        insertIdx = curDeck.length;
+      } else if (spot === 'random') {
+        insertIdx = Math.floor(Math.random() * (curDeck.length + 1));
+      } else {
+        const parsed = Number(spot);
+        insertIdx = Number.isNaN(parsed)
+          ? 0
+          : Math.max(0, Math.min(curDeck.length, Math.floor(parsed)));
+      }
 
       curDeck.splice(insertIdx, 0, 'BOMB');
+
+      const shiftedKnown = normalizeList(g.knownBombIndices)
+        .map(Number)
+        .filter((n) => !Number.isNaN(n))
+        .map((n) => (n >= insertIdx ? n + 1 : n));
+      const nextKnown = g.publicBombPlacement
+        ? Array.from(new Set([...shiftedKnown, insertIdx])).sort((a, b) => a - b)
+        : shiftedKnown;
 
       const leftTurns = Math.max(0, (g.turnsRemaining || 1) - 1);
       const nextUid =
@@ -956,9 +1055,12 @@ export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onA
           : getNextAliveUid(current.playerOrder, curElim, uid, g.direction || 1);
       const nextTurns = leftTurns > 0 ? leftTurns : 1;
 
+      const slotText = formatBombSlot(insertIdx, curDeck.length);
       const curLog = [
         ...normalizeList(g.log).slice(-13),
-        `🤫 ${myName} secretly tucked the Exploding Cat back into the deck!`,
+        g.publicBombPlacement
+          ? `💣 ${myName} placed the Exploding Cat at ${slotText} — everyone saw where it went!`
+          : `🤫 ${myName} secretly tucked the Exploding Cat back into the deck!`,
       ];
 
       return {
@@ -969,6 +1071,7 @@ export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onA
           turnUid: nextUid,
           turnsRemaining: nextTurns,
           deck: curDeck,
+          knownBombIndices: nextKnown,
           pendingDefuse: null,
           peekInfo: null,
           log: curLog,
@@ -982,7 +1085,10 @@ export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onA
       const promoted = promoteSpectators(current);
       return {
         ...promoted,
-        game: createInitialExplodingCatsState(promoted.playerOrder),
+        game: createInitialExplodingCatsState(
+          promoted.playerOrder,
+          Boolean(current.game?.publicBombPlacement)
+        ),
       };
     });
   };
@@ -1004,12 +1110,21 @@ export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onA
       <div className="calm-stage-bar">
         <div className="calm-meta">
           <span className="calm-game-name">Exploding Cats</span>
-          <span className="pill pill-warm">
-            {alivePlayers.length} Alive · {game.direction >= 0 ? '↻ Clockwise' : '↺ Reversed'}
-          </span>
-          <span className="pill pill-soft">
-            {bombsInDeck} Bomb{bombsInDeck === 1 ? '' : 's'} · {bombRiskPct}% risk
-          </span>
+          {game.phase === 'setup' ? (
+            <span className="pill pill-warm">Match Setup · {playerOrder.length} Players</span>
+          ) : (
+            <>
+              <span className="pill pill-warm">
+                {alivePlayers.length} Alive · {game.direction >= 0 ? '↻ Clockwise' : '↺ Reversed'}
+              </span>
+              <span className="pill pill-soft">
+                💣 {bombsInDeck} Bomb{bombsInDeck === 1 ? '' : 's'} left
+              </span>
+            </>
+          )}
+          {game.publicBombPlacement && (
+            <span className="pill pill-accent">👁 Open Bombs</span>
+          )}
         </div>
         <div className="stage-actions">
           <button
@@ -1037,7 +1152,52 @@ export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onA
         </div>
       )}
 
+      {/* PRE-GAME SETUP: TOGGLE HOUSE RULES BEFORE DEALING */}
+      {game.phase === 'setup' && (
+        <div className="ec-setup-panel">
+          <div className="ec-setup-head">
+            <div className="ec-setup-art" aria-hidden="true">
+              <ExplodingCatCardArt type="BOMB" />
+            </div>
+            <div>
+              <h3 className="display-title ec-setup-title">Exploding Cats — Table Setup</h3>
+              <p className="muted-tiny" style={{ margin: '4px 0 0' }}>
+                {playerOrder.length} players · {Math.max(1, playerOrder.length - 1)} Exploding Cat
+                {playerOrder.length - 1 === 1 ? '' : 's'} · 8-card starting hands
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={Boolean(game.publicBombPlacement)}
+            className={`ec-rule-toggle ${game.publicBombPlacement ? 'is-on' : ''}`}
+            onClick={handleTogglePublicBombs}
+          >
+            <div className="ec-rule-toggle-copy">
+              <strong>💣 Open Bomb Placement</strong>
+              <span>
+                {game.publicBombPlacement
+                  ? 'ON — After defusing a Bomb, everyone sees the exact spot you place it in the deck (until someone plays Shuffle!).'
+                  : 'OFF (Classic) — After defusing a Bomb, you hide it back in the deck secretly.'}
+              </span>
+            </div>
+            <span className={`ec-switch-pill ${game.publicBombPlacement ? 'is-on' : ''}`}>
+              {game.publicBombPlacement ? 'ON' : 'OFF'}
+            </span>
+          </button>
+
+          <div className="summary-actions" style={{ justifyContent: 'center' }}>
+            <button type="button" className="btn btn-primary btn-lg" onClick={handleStartMatch}>
+              Deal Cards &amp; Start Match
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* ALL PLAYERS STATUS STRIP (2–8P) */}
+      {game.phase !== 'setup' && (
       <div className="ec-seats-grid">
         {playerOrder.map((pid) => {
           const isOut = elimSet.has(pid);
@@ -1074,9 +1234,10 @@ export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onA
           );
         })}
       </div>
+      )}
 
       {/* CENTER TABLE: DRAW DECK + LAST DISCARD (+ Anchored Nope! & See Future Popups at Draw Deck Y) */}
-      {game.phase !== 'finished' && (
+      {game.phase !== 'setup' && game.phase !== 'finished' && (
         <div className="ec-table-wrap">
           <div className="ec-table-center">
             <div className="ec-deck-box">
@@ -1089,9 +1250,20 @@ export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onA
               <div className="ec-deck-info">
                 <div className="display-title pile-title">Draw Deck ({deck.length})</div>
                 <p className="muted-tiny">
-                  {bombsInDeck} Exploding Cat{bombsInDeck === 1 ? '' : 's'} inside ·{' '}
-                  <strong>{bombRiskPct}%</strong> chance on next draw
+                  {bombsInDeck} Exploding Cat{bombsInDeck === 1 ? '' : 's'} left in the deck
                 </p>
+                {knownBombIndices.length > 0 && (
+                  <div
+                    className={`ec-known-bomb-badge ${
+                      knownBombIndices.includes(0) ? 'is-top-danger' : ''
+                    }`}
+                  >
+                    💣 Known Bomb{knownBombIndices.length > 1 ? 's' : ''}:{' '}
+                    <strong>
+                      {knownBombIndices.map((idx) => formatBombSlot(idx, deck.length)).join(' · ')}
+                    </strong>
+                  </div>
+                )}
                 {isMyTurn && (
                   <button type="button" className="btn btn-primary" onClick={handleDrawTop}>
                     Draw Card to End Turn
@@ -1237,58 +1409,75 @@ export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onA
           {isMyDefuse ? (
             <div className="stack-sm">
               <p className="action-prompt center-text">
-                Secretly choose where to hide the Exploding Cat back inside the {deck.length}-card
-                deck:
+                {game.publicBombPlacement ? (
+                  <>
+                    👁 <strong>Open Bomb Mode:</strong> Choose where to place the Exploding Cat back
+                    in the {deck.length}-card deck — <strong>everyone will see the exact spot!</strong>
+                  </>
+                ) : (
+                  <>
+                    Secretly choose where to hide the Exploding Cat back inside the {deck.length}
+                    -card deck:
+                  </>
+                )}
               </p>
-              <div className="summary-actions">
+              <div className="ec-defuse-controls">
                 <button
                   type="button"
                   className="btn btn-primary"
                   onClick={() => handleReinsertBomb('top')}
                 >
-                  Top (Next Draw!)
+                  Top (#1)
                 </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => handleReinsertBomb('second')}
-                >
-                  2nd from Top
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => handleReinsertBomb('third')}
-                >
-                  3rd from Top
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => handleReinsertBomb('middle')}
-                >
-                  Middle
-                </button>
+
+                <div className="ec-defuse-picker">
+                  <select
+                    className="input ec-defuse-select"
+                    aria-label="Choose exact deck position for the Exploding Cat"
+                    value={bombSpotChoice}
+                    onChange={(e) => setBombSpotChoice(e.target.value)}
+                  >
+                    {Array.from({ length: deck.length + 1 }, (_, idx) => {
+                      const posNum = idx + 1;
+                      const label =
+                        idx === 0
+                          ? '#1 — Very Top (Next Draw!)'
+                          : idx === deck.length
+                          ? `#${posNum} — Very Bottom`
+                          : `#${posNum} from top`;
+                      return (
+                        <option key={idx} value={String(idx)}>
+                          {label}
+                        </option>
+                      );
+                    })}
+                    <option value="random">
+                      {game.publicBombPlacement ? '🎲 Random (Revealed)' : '🎲 Random Spot'}
+                    </option>
+                  </select>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => handleReinsertBomb(bombSpotChoice)}
+                  >
+                    Place
+                  </button>
+                </div>
+
                 <button
                   type="button"
                   className="btn btn-secondary"
                   onClick={() => handleReinsertBomb('bottom')}
                 >
-                  Bottom
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  onClick={() => handleReinsertBomb('random')}
-                >
-                  Random
+                  Bottom (#{deck.length + 1})
                 </button>
               </div>
             </div>
           ) : (
             <p className="muted-text center-text">
-              Waiting for <strong>{nameOf(game.pendingDefuse?.uid)}</strong> to secretly re-insert
-              the Exploding Cat into the deck…
+              Waiting for <strong>{nameOf(game.pendingDefuse?.uid)}</strong> to{' '}
+              {game.publicBombPlacement ? 'place' : 'secretly re-insert'} the Exploding Cat into the
+              deck…
             </p>
           )}
         </div>
@@ -1330,7 +1519,7 @@ export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onA
       )}
 
       {/* PLAYER'S HAND */}
-      {game.phase !== 'finished' && (
+      {game.phase !== 'setup' && game.phase !== 'finished' && (
         !amIAlive ? (
           <div className="waiting-box">
             <span className="pill pill-danger">💥 You Exploded!</span>

@@ -126,7 +126,15 @@ function ExplodingCatsSpectator({ room, game, playerOrder, players, nameOf }) {
   const log = normalizeList(game.log);
   const aliveCount = playerOrder.filter((pid) => !elimList.includes(pid)).length;
   const bombs = deck.filter((c) => c === 'BOMB').length;
-  const risk = deck.length > 0 ? Math.round((bombs / deck.length) * 100) : 0;
+  const knownBombIndices = normalizeList(game.knownBombIndices)
+    .map(Number)
+    .filter((n) => !Number.isNaN(n) && n >= 0 && n < deck.length)
+    .sort((a, b) => a - b);
+  const formatKnownSlot = (idx) => {
+    if (idx <= 0) return '#1 (VERY TOP!)';
+    if (deck.length > 1 && idx >= deck.length - 1) return `#${deck.length} (Bottom)`;
+    return `#${idx + 1} from top`;
+  };
   const pa = game.phase === 'nope_window' ? game.pendingAction : null;
   const isCancelled = Boolean(pa && (pa.nopeCount || 0) % 2 === 1);
   const recentDiscards = discardPile.slice(-5).reverse();
@@ -190,6 +198,20 @@ function ExplodingCatsSpectator({ room, game, playerOrder, players, nameOf }) {
       (a, b) => (EC_CARD_META[a]?.sortRank ?? 99) - (EC_CARD_META[b]?.sortRank ?? 99)
     );
 
+  if (game.phase === 'setup') {
+    return (
+      <div className="waiting-box">
+        <span className="pill pill-warm">💣 Exploding Cats Setup</span>
+        <p className="muted-text">
+          Players are choosing table rules…{' '}
+          <strong>
+            Open Bomb Placement: {game.publicBombPlacement ? 'ON 👁' : 'OFF (Classic)'}
+          </strong>
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="stack-md ec-spec-wrap">
       {/* Broadcast Control Strip */}
@@ -199,9 +221,12 @@ function ExplodingCatsSpectator({ room, game, playerOrder, players, nameOf }) {
           <span className="pill pill-soft">
             {aliveCount} / {playerOrder.length} Alive
           </span>
-          <span className={`pill ${risk >= 25 ? 'pill-danger' : 'pill-warm'}`}>
-            💣 {bombs} Bomb{bombs === 1 ? '' : 's'} · {risk}% risk
+          <span className="pill pill-warm">
+            💣 {bombs} Bomb{bombs === 1 ? '' : 's'} left
           </span>
+          {game.publicBombPlacement && (
+            <span className="pill pill-accent">👁 Open Bombs</span>
+          )}
         </div>
         <button
           type="button"
@@ -339,15 +364,18 @@ function ExplodingCatsSpectator({ room, game, playerOrder, players, nameOf }) {
           <div className="ec-deck-info">
             <div className="display-title pile-title">Draw Deck ({deck.length})</div>
             <p className="muted-tiny">
-              {bombs} Exploding Cat{bombs === 1 ? '' : 's'} · <strong>{risk}%</strong> next-draw
-              danger
+              {bombs} Exploding Cat{bombs === 1 ? '' : 's'} left in the deck
             </p>
-            <div className="ec-spec-risk-bar" aria-hidden="true">
+            {knownBombIndices.length > 0 && (
               <div
-                className={`ec-spec-risk-fill ${risk >= 30 ? 'is-high' : risk >= 15 ? 'is-med' : ''}`}
-                style={{ width: `${Math.min(100, Math.max(4, risk))}%` }}
-              />
-            </div>
+                className={`ec-known-bomb-badge ${
+                  knownBombIndices.includes(0) ? 'is-top-danger' : ''
+                }`}
+              >
+                💣 Known Bomb{knownBombIndices.length > 1 ? 's' : ''}:{' '}
+                <strong>{knownBombIndices.map((idx) => formatKnownSlot(idx)).join(' · ')}</strong>
+              </div>
+            )}
           </div>
         </div>
 
