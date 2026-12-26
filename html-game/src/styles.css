@@ -7156,3 +7156,295 @@ option {
     font-size: 23px;
   }
 }
+
+/* ==========================================================================
+   CLASSIC / DARK-CARD POLISH FOR TASTE SCALE
+   ========================================================================== */
+[data-theme='dark'] .card-scale-strip {
+  background: linear-gradient(
+    90deg,
+    rgba(166, 116, 30, 0.22) 0%,
+    var(--surface-soft) 50%,
+    rgba(166, 116, 30, 0.22) 100%
+  );
+  border-color: #9e7840;
+}
+
+[data-theme='dark'] .pole-num {
+  color: #f5cf7b;
+}
+
+[data-theme='dark'] .pole-line {
+  background: linear-gradient(90deg, rgba(245, 207, 123, 0.45), rgba(212, 158, 58, 0.55));
+}
+
+[data-theme='dark'] .mystery-seat-card.is-ready {
+  border-color: #4ea374;
+  background: linear-gradient(180deg, #1f3b2c 0%, #172b20 100%);
+}
+
+[data-theme='dark'] .coach-bar,
+[data-theme='dark'] .song-text-pill {
+  color: #f7dfab;
+  border-color: #8c6a32;
+}
+
+[data-theme='dark'] .picker-big-input.is-filled {
+  color: #f8df9d;
+  border-color: #c99a3e;
+}
+
+/* ==========================================================================
+   MOBILE / PHONE POLISH (TOP BAR + TASTE SCALE + ROOM LAYOUT)
+   ========================================================================== */
+@media (max-width: 640px) {
+  /* Hide the live color switcher on phones for clean spacing */
+  .theme-menu-wrap {
+    display: none;
+  }
+
+  .topbar {
+    padding: 8px 12px;
+    gap: 8px;
+  }
+
+  .brand-group {
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .brand-logo {
+    width: 32px;
+    height: 32px;
+  }
+
+  .brand-name {
+    font-size: 16px;
+  }
+
+  .topbar-right {
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .topbar .theme-toggle-btn {
+    width: 34px;
+    height: 34px;
+    font-size: 15px;
+  }
+
+  .topbar-leave-btn {
+    padding: 6px 11px;
+    font-size: 12.5px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    border: 1px solid rgba(246, 234, 212, 0.28);
+    background: rgba(255, 244, 224, 0.08);
+    color: #fff3da;
+  }
+
+  .main-container {
+    padding: 12px 10px 32px;
+  }
+
+  .presence-bar {
+    padding: 9px 10px;
+    gap: 6px;
+  }
+
+  .player-seat {
+    gap: 8px;
+  }
+
+  .presence-bar .seat-avatar {
+    width: 32px;
+    height: 32px;
+    font-size: 14px;
+    border-radius: 9px;
+  }
+
+  .presence-bar .seat-name {
+    font-size: 13px;
+  }
+
+  .presence-bar .seat-activity {
+    font-size: 11px;
+  }
+
+  .game-stage {
+    padding: 14px 12px;
+    gap: 14px;
+  }
+
+  .calm-stage-bar {
+    margin: -14px -12px 0;
+    padding: 11px 12px;
+    gap: 8px;
+  }
+
+  .calm-meta {
+    gap: 7px;
+  }
+
+  .calm-game-name {
+    font-size: 16px;
+  }
+
+  .calm-stage-bar .score-plaque {
+    font-size: 12px;
+    padding: 3px 9px;
+    gap: 5px;
+    max-width: 100%;
+  }
+
+  .stage-actions {
+    margin-left: auto;
+    gap: 6px;
+  }
+
+  /* Taste Scale Mobile Refinements */
+  .card-scale-strip {
+    padding: 8px 10px;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .pole {
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .pole-line {
+    min-width: 12px;
+  }
+
+  .word-chip {
+    font-size: 13px;
+    padding: 4px 8px;
+    gap: 5px;
+  }
+
+  .media-seg {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .media-seg .seg-btn {
+    text-align: center;
+    padding: 8px 6px;
+  }
+
+  .number-picker {
+    padding: 13px 12px;
+    gap: 11px;
+  }
+
+  .picker-big-input {
+    width: 66px;
+    font-size: 22px;
+    padding: 5px 6px;
+  }
+
+  .spectrum-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 10px;
+    border-radius: 999px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+  }
+
+  .spectrum-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--gold-bright);
+    border: 2px solid #fff6e0;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+  }
+
+  .spectrum-slider::-moz-range-thumb {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--gold-bright);
+    border: 2px solid #fff6e0;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+  }
+
+  .picker-scale-ends {
+    gap: 8px;
+    font-size: 11.5px;
+  }
+
+  .quick-stops {
+    gap: 5px;
+  }
+
+  .stop-pill {
+    min-height: 36px;
+    font-size: 13px;
+  }
+
+  .task-tabs {
+    gap: 6px;
+    padding: 4px;
+  }
+
+  .task-tab {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 2px;
+    padding: 9px 8px;
+    font-size: 13px;
+  }
+
+  .tab-status {
+    font-size: 11px;
+  }
+
+  .starter-chip {
+    font-size: 12.5px;
+    padding: 7px 11px;
+    text-align: left;
+  }
+
+  .coach-bar {
+    padding: 10px 12px;
+    font-size: 13px;
+  }
+
+  .timeline-box {
+    padding: 11px 12px;
+  }
+
+  .reveal-item-card {
+    padding: 14px 12px;
+  }
+
+  .compare-lane {
+    grid-template-columns: 56px 1fr;
+    gap: 8px;
+  }
+
+  .lane-tag {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lane-rail {
+    margin: 0 10px;
+  }
+
+  .taste-slider-row {
+    gap: 10px;
+  }
+}

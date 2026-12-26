@@ -319,16 +319,6 @@ export default function App() {
             />
             <span className="brand-name">TableGames</span>
           </button>
-          {room && (
-            <button
-              type="button"
-              className="room-pill-mini"
-              onClick={handleCopyInvite}
-              title="Click to copy invite link"
-            >
-              {copiedNotice ? copiedNotice : `Table Code: ${room.code}`}
-            </button>
-          )}
         </div>
 
         <div className="topbar-right">
@@ -378,7 +368,11 @@ export default function App() {
           )}
 
           {room && (
-            <button type="button" className="btn btn-ghost btn-sm" onClick={handleLeaveRoom}>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm topbar-leave-btn"
+              onClick={handleLeaveRoom}
+            >
               Leave
             </button>
           )}
