@@ -181,7 +181,6 @@ function applyDrawCard(current, actorUid, fromBottom = false) {
   const curDeck = [...normalizeList(g.deck)];
   const curDiscard = [...normalizeList(g.discardPile)];
   const curElim = [...normalizeList(g.eliminated)];
-  const prevKnown = normalizeList(g.knownBombIndices).map(Number).filter((n) => !Number.isNaN(n));
   const curHands = {};
   for (const pid of current.playerOrder) {
     curHands[pid] = [...normalizeList(g.hands?.[pid])];
@@ -200,18 +199,14 @@ function applyDrawCard(current, actorUid, fromBottom = false) {
         turnsRemaining: 1,
         hands: curHands,
         discardPile: curDiscard.slice(-20),
-        knownBombIndices: [],
+        lastPlacedBombNotice: null,
         pendingAction: null,
         peekInfo: null,
       },
     };
   }
 
-  const poppedIdx = fromBottom ? curDeck.length - 1 : 0;
   const drawn = fromBottom ? curDeck.pop() : curDeck.shift();
-  const nextKnown = fromBottom
-    ? prevKnown.filter((i) => i !== poppedIdx && i < curDeck.length)
-    : prevKnown.filter((i) => i > 0).map((i) => i - 1);
 
   // 1. Exploding Cat drawn!
   if (drawn === 'BOMB') {
@@ -230,7 +225,7 @@ function applyDrawCard(current, actorUid, fromBottom = false) {
           hands: curHands,
           deck: curDeck,
           discardPile: curDiscard.slice(-20),
-          knownBombIndices: nextKnown,
+          lastPlacedBombNotice: null,
           pendingAction: null,
           pendingDefuse: { uid: actorUid },
           peekInfo: null,
@@ -268,7 +263,7 @@ function applyDrawCard(current, actorUid, fromBottom = false) {
         hands: curHands,
         deck: curDeck,
         discardPile: curDiscard.slice(-20),
-        knownBombIndices: nextKnown,
+        lastPlacedBombNotice: null,
         eliminated: nextElim,
         pendingAction: null,
         peekInfo: null,
@@ -303,7 +298,7 @@ function applyDrawCard(current, actorUid, fromBottom = false) {
       hands: curHands,
       deck: curDeck,
       discardPile: curDiscard.slice(-20),
-      knownBombIndices: nextKnown,
+      lastPlacedBombNotice: null,
       pendingAction: null,
       peekInfo: null,
       log: curLog.slice(-14),
@@ -385,6 +380,7 @@ function applyResolvedAction(current) {
         phase: 'playing',
         turnUid: nextUid,
         turnsRemaining: left > 0 ? left : 1,
+        lastPlacedBombNotice: null,
         pendingAction: null,
         peekInfo: null,
         log: curLog.slice(-14),
@@ -408,6 +404,7 @@ function applyResolvedAction(current) {
         direction: nextDir,
         turnUid: nextUid,
         turnsRemaining: left > 0 ? left : 1,
+        lastPlacedBombNotice: null,
         pendingAction: null,
         peekInfo: null,
         log: curLog.slice(-14),
@@ -429,6 +426,7 @@ function applyResolvedAction(current) {
         phase: 'playing',
         turnUid: nextUid,
         turnsRemaining: stackedTurns,
+        lastPlacedBombNotice: null,
         pendingAction: null,
         peekInfo: null,
         log: curLog.slice(-14),
@@ -453,19 +451,14 @@ function applyResolvedAction(current) {
 
   if (pa.cardType === 'SHUFFLE') {
     const shuffled = shuffleArray(curDeck);
-    const hadKnown = normalizeList(g.knownBombIndices).length > 0;
-    curLog.push(
-      hadKnown
-        ? `🔀 ${actorName} shuffled the draw deck — known Bomb spots are hidden again!`
-        : `🔀 ${actorName} shuffled the draw deck!`
-    );
+    curLog.push(`🔀 ${actorName} shuffled the draw deck!`);
     return {
       ...current,
       game: {
         ...g,
         phase: 'playing',
         deck: shuffled,
-        knownBombIndices: [],
+        lastPlacedBombNotice: null,
         pendingAction: null,
         peekInfo: null,
         log: curLog.slice(-14),
@@ -559,7 +552,7 @@ function buildExplodingCatsMatch(playerOrder, publicBombPlacement = false) {
     matchId: 'ec-' + Date.now(),
     phase: 'playing', // 'setup' | 'playing' | 'nope_window' | 'favor' | 'defuse' | 'finished'
     publicBombPlacement: Boolean(publicBombPlacement),
-    knownBombIndices: [],
+    lastPlacedBombNotice: null,
     turnUid: starterUid,
     direction: 1,
     turnsRemaining: 1,
@@ -588,7 +581,7 @@ export function createInitialExplodingCatsState(playerOrder, publicBombPlacement
     matchId: 'ec-' + Date.now(),
     phase: 'setup',
     publicBombPlacement: Boolean(publicBombPlacement),
-    knownBombIndices: [],
+    lastPlacedBombNotice: null,
     turnUid: playerOrder[0] || null,
     direction: 1,
     turnsRemaining: 1,
@@ -646,10 +639,7 @@ export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onA
   );
 
   const bombsInDeck = deck.filter((c) => c === 'BOMB').length;
-  const knownBombIndices = normalizeList(game.knownBombIndices)
-    .map(Number)
-    .filter((n) => !Number.isNaN(n) && n >= 0 && n < deck.length)
-    .sort((a, b) => a - b);
+  const lastPlacedBombNotice = game.lastPlacedBombNotice || null;
   const topDiscard = discardPile[discardPile.length - 1] || null;
 
   const selectedCard = selectedIdx !== null ? myHand[selectedIdx] : null;
@@ -1040,14 +1030,6 @@ export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onA
 
       curDeck.splice(insertIdx, 0, 'BOMB');
 
-      const shiftedKnown = normalizeList(g.knownBombIndices)
-        .map(Number)
-        .filter((n) => !Number.isNaN(n))
-        .map((n) => (n >= insertIdx ? n + 1 : n));
-      const nextKnown = g.publicBombPlacement
-        ? Array.from(new Set([...shiftedKnown, insertIdx])).sort((a, b) => a - b)
-        : shiftedKnown;
-
       const leftTurns = Math.max(0, (g.turnsRemaining || 1) - 1);
       const nextUid =
         leftTurns > 0
@@ -1071,7 +1053,9 @@ export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onA
           turnUid: nextUid,
           turnsRemaining: nextTurns,
           deck: curDeck,
-          knownBombIndices: nextKnown,
+          lastPlacedBombNotice: g.publicBombPlacement
+            ? { by: uid, slotText, isTop: insertIdx === 0 }
+            : null,
           pendingDefuse: null,
           peekInfo: null,
           log: curLog,
@@ -1252,16 +1236,14 @@ export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onA
                 <p className="muted-tiny">
                   {bombsInDeck} Exploding Cat{bombsInDeck === 1 ? '' : 's'} left in the deck
                 </p>
-                {knownBombIndices.length > 0 && (
+                {lastPlacedBombNotice && (
                   <div
                     className={`ec-known-bomb-badge ${
-                      knownBombIndices.includes(0) ? 'is-top-danger' : ''
+                      lastPlacedBombNotice.isTop ? 'is-top-danger' : ''
                     }`}
                   >
-                    💣 Known Bomb{knownBombIndices.length > 1 ? 's' : ''}:{' '}
-                    <strong>
-                      {knownBombIndices.map((idx) => formatBombSlot(idx, deck.length)).join(' · ')}
-                    </strong>
+                    💣 {nameOf(lastPlacedBombNotice.by)} placed the Bomb at{' '}
+                    <strong>{lastPlacedBombNotice.slotText}</strong>
                   </div>
                 )}
                 {isMyTurn && (

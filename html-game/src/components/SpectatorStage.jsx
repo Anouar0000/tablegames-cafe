@@ -126,15 +126,7 @@ function ExplodingCatsSpectator({ room, game, playerOrder, players, nameOf }) {
   const log = normalizeList(game.log);
   const aliveCount = playerOrder.filter((pid) => !elimList.includes(pid)).length;
   const bombs = deck.filter((c) => c === 'BOMB').length;
-  const knownBombIndices = normalizeList(game.knownBombIndices)
-    .map(Number)
-    .filter((n) => !Number.isNaN(n) && n >= 0 && n < deck.length)
-    .sort((a, b) => a - b);
-  const formatKnownSlot = (idx) => {
-    if (idx <= 0) return '#1 (VERY TOP!)';
-    if (deck.length > 1 && idx >= deck.length - 1) return `#${deck.length} (Bottom)`;
-    return `#${idx + 1} from top`;
-  };
+  const lastPlacedBombNotice = game.lastPlacedBombNotice || null;
   const pa = game.phase === 'nope_window' ? game.pendingAction : null;
   const isCancelled = Boolean(pa && (pa.nopeCount || 0) % 2 === 1);
   const recentDiscards = discardPile.slice(-5).reverse();
@@ -366,14 +358,14 @@ function ExplodingCatsSpectator({ room, game, playerOrder, players, nameOf }) {
             <p className="muted-tiny">
               {bombs} Exploding Cat{bombs === 1 ? '' : 's'} left in the deck
             </p>
-            {knownBombIndices.length > 0 && (
+            {lastPlacedBombNotice && (
               <div
                 className={`ec-known-bomb-badge ${
-                  knownBombIndices.includes(0) ? 'is-top-danger' : ''
+                  lastPlacedBombNotice.isTop ? 'is-top-danger' : ''
                 }`}
               >
-                💣 Known Bomb{knownBombIndices.length > 1 ? 's' : ''}:{' '}
-                <strong>{knownBombIndices.map((idx) => formatKnownSlot(idx)).join(' · ')}</strong>
+                💣 {nameOf(lastPlacedBombNotice.by)} placed the Bomb at{' '}
+                <strong>{lastPlacedBombNotice.slotText}</strong>
               </div>
             )}
           </div>
