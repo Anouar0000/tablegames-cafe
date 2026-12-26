@@ -99,6 +99,21 @@ function buildActiveEscapeState(playerOrder, mapId = 'cafe', swapRoles = false) 
   // Museum signature: 3-wire locker disarm sequence
   const wireOrder = cryptoShuffle(['red', 'gold', 'blue']);
 
+  // Chapter-specific unique puzzle seeds:
+  // 1) Café Bean Balance Scale target grams (precise non-5g values; weigh with +1g / +7g / +13g / +29g)
+  const beanOptions = [47, 58, 63, 74, 78, 84, 92, 106, 109, 116, 127, 134, 143];
+  const beanTargetGrams = beanOptions[cryptoRandInt(beanOptions.length)];
+
+  // 2) Clockmaker 3 Synchronized Pocket Watches target hours (1..12)
+  const watchTargetHours = [
+    1 + cryptoRandInt(12),
+    1 + cryptoRandInt(12),
+    1 + cryptoRandInt(12),
+  ];
+
+  // 3) Museum 4 CCTV Monitor Loop Frequencies (1..9)
+  const cctvTargetChannels = [0, 1, 2, 3].map(() => 1 + cryptoRandInt(9));
+
   const symbolCode = cryptoShuffle(map.symbols.map((s) => s.id)).slice(0, 3);
   const hour = 1 + cryptoRandInt(11);
   const minute = [15, 30, 45][cryptoRandInt(3)];
@@ -123,12 +138,23 @@ function buildActiveEscapeState(playerOrder, mapId = 'cafe', swapRoles = false) 
       gearTarget,
       laserTarget,
       wireOrder,
+      beanTargetGrams,
+      watchTargetHours,
+      cctvTargetChannels,
       symbolCode,
       clockTarget: { hour, minute },
       safeCode,
       doorADialTarget,
       doorBDialTarget,
     },
+    pickedA: false,
+    pickedB: false,
+    fuseInstalled: false,
+    deskDrawerUnlocked: false,
+    extraSolved: false,
+    gramsOnScale: 0,
+    pocketWatchHours: [12, 12, 12],
+    cctvChannels: [1, 1, 1, 1],
     breakers: [false, false, false, false],
     gearAngles: [0, 0, 0, 0],
     laserChannels: [0, 0, 0, 0],
@@ -252,6 +278,52 @@ export function EscapeItemThumb({ item, className = 'esc-dock-img' }) {
           <path d="M32 21 L42 26 V33 C42 38 37 42 32 44 C27 42 22 38 22 33 V26 Z" fill="#2b7de0" stroke="#d4ecff" strokeWidth="1.6" />
           <path d="M32 25 L37 28 V33 C37 36 34.5 38.5 32 39.8 Z" fill="#7bc0ff" opacity="0.65" />
           <rect x="16" y="21" width="6" height="4" rx="1" fill="#e0c27d" />
+        </g>
+      )}
+      {item.svgKey === 'fuse' && (
+        <g transform="rotate(-35 32 32)">
+          <rect x="24" y="12" width="16" height="40" rx="5" fill="#2a3538" stroke="#c78342" strokeWidth="2.5" />
+          <rect x="24" y="12" width="16" height="9" rx="3" fill="#d9934c" stroke="#784617" strokeWidth="1.5" />
+          <rect x="24" y="43" width="16" height="9" rx="3" fill="#d9934c" stroke="#784617" strokeWidth="1.5" />
+          <path d="M32 21 L29 29 L35 35 L32 43" fill="none" stroke="#ffdf7a" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      )}
+      {item.svgKey === 'scoop' && (
+        <g transform="rotate(-30 32 32)">
+          <path d="M22 14 H42 V28 C42 34 37.5 38 32 38 C26.5 38 22 34 22 28 Z" fill="#d9a145" stroke="#6e4712" strokeWidth="2" />
+          <ellipse cx="32" cy="14" rx="10" ry="3.5" fill="#f3cb74" stroke="#6e4712" strokeWidth="1.6" />
+          <rect x="29.5" y="37" width="5" height="17" rx="2.5" fill="#b87e28" stroke="#5e3a0c" strokeWidth="1.5" />
+        </g>
+      )}
+      {item.svgKey === 'wrench' && (
+        <g transform="rotate(-40 32 32)">
+          <path d="M26 24 V50 C26 53 38 53 38 50 V24 C43 21 44 14 39 10 L36 16 H28 L25 10 C20 14 21 21 26 24 Z" fill="#d49e3a" stroke="#5e3d0c" strokeWidth="2" strokeLinejoin="round" />
+          <circle cx="32" cy="46" r="2.6" fill="#1a130e" />
+        </g>
+      )}
+      {item.svgKey === 'desk_key' && (
+        <g transform="rotate(-35 32 32)">
+          <circle cx="32" cy="18" r="9" fill="none" stroke="#e5b85c" strokeWidth="4" />
+          <rect x="29.5" y="26" width="5" height="24" rx="2" fill="#d49e3a" stroke="#5e3d0c" strokeWidth="1.3" />
+          <rect x="34" y="40" width="7" height="3.5" rx="1" fill="#e5b85c" />
+          <rect x="34" y="46" width="5" height="3.5" rx="1" fill="#e5b85c" />
+        </g>
+      )}
+      {item.svgKey === 'mag_chip' && (
+        <g>
+          <rect x="13" y="17" width="38" height="30" rx="6" fill="#2c241d" stroke="#d49e3a" strokeWidth="2.4" />
+          <rect x="20" y="24" width="14" height="12" rx="2" fill="#e5b85c" stroke="#754f12" strokeWidth="1.4" />
+          <path d="M20 30 H34 M27 24 V36" stroke="#754f12" strokeWidth="1.2" />
+          <circle cx="43" cy="26" r="2.5" fill="#4ce08a" />
+          <rect x="38" y="34" width="9" height="3" rx="1.5" fill="#b8986b" />
+        </g>
+      )}
+      {item.svgKey === 'wire_cutters' && (
+        <g>
+          <path d="M22 12 C26 18 28 24 32 28 C36 24 38 18 42 12 C37 14 35 19 32 23 C29 19 27 14 22 12 Z" fill="#cfd6de" stroke="#454e57" strokeWidth="1.8" />
+          <circle cx="32" cy="28" r="3" fill="#e0b04e" stroke="#4f350c" strokeWidth="1.2" />
+          <path d="M30 30 L18 52" stroke="#c9363e" strokeWidth="6" strokeLinecap="round" />
+          <path d="M34 30 L46 52" stroke="#c9363e" strokeWidth="6" strokeLinecap="round" />
         </g>
       )}
     </svg>
@@ -414,50 +486,69 @@ function EscapeSymbolIcon({ id, size = 34 }) {
   }
 }
 
-/* Painted 16:9 Room Renderer + Pixel-Mapped Interactive Hotspots */
+/* Painted 16:9 Room Renderer + Pixel-Mapped Interactive Hotspots + Hidden Hover/Tap Items */
 function PaintedEscapeRoom({ map, roomSide, game, onInspect, activeSpot, showLabels }) {
   const power = Boolean(game.powerOn);
   const roomCfg = roomSide === 'roomA' ? map.roomA : map.roomB;
   const rawSpots = roomSide === 'roomA' ? map.hotspotsA : map.hotspotsB;
 
-  const spots = rawSpots.map((sp) => {
-    let status = '';
-    let solved = false;
-    if (sp.kind === 'doorA') {
-      status = game.doorAUnlocked ? '✓' : '🔒';
-      solved = Boolean(game.doorAUnlocked);
-    } else if (sp.kind === 'doorB') {
-      status = game.doorBUnlocked ? '✓' : '🔒';
-      solved = Boolean(game.doorBUnlocked);
-    } else if (sp.kind === 'clock') {
-      status = game.clockSolved ? '✓' : '';
-      solved = Boolean(game.clockSolved);
-    } else if (sp.kind === 'gauge') {
-      status = power ? '⚡' : 'OFF';
-      solved = power;
-    } else if (sp.kind === 'breakers') {
-      status = power ? '⚡ ON' : 'OFF';
-      solved = power;
-    } else if (sp.kind === 'reveal') {
-      status = power ? '💡' : 'Dim';
-      solved = Boolean(game.safeUnlocked);
-    } else if (sp.kind === 'drawer') {
-      status = game.drawerUnlocked ? '✓' : '🔒';
-      solved = Boolean(game.drawerUnlocked);
-    } else if (sp.kind === 'safe') {
-      status = game.safeUnlocked ? '✓' : '🔒';
-      solved = Boolean(game.safeUnlocked);
-    } else if (sp.kind === 'grinder') {
-      status = game.grinderSolved ? '✓' : '⚙️';
-      solved = Boolean(game.grinderSolved);
-    } else if (sp.kind === 'ledger') {
-      status = power ? '📖' : 'Dark';
-      solved = Boolean(game.drawerUnlocked);
-    } else if (sp.kind === 'hatch') {
-      status = '⇄';
-    }
-    return { ...sp, status, solved };
-  });
+  const spots = rawSpots
+    .filter((sp) => {
+      if (sp.kind === 'pickupA' && game.pickedA) return false;
+      if (sp.kind === 'pickupB' && game.pickedB) return false;
+      return true;
+    })
+    .map((sp) => {
+      let status = '';
+      let solved = false;
+      if (sp.kind === 'doorA') {
+        status = game.doorAUnlocked ? '✓' : '🔒';
+        solved = Boolean(game.doorAUnlocked);
+      } else if (sp.kind === 'doorB') {
+        status = game.doorBUnlocked ? '✓' : '🔒';
+        solved = Boolean(game.doorBUnlocked);
+      } else if (sp.kind === 'clock') {
+        status = game.clockSolved ? '✓' : '';
+        solved = Boolean(game.clockSolved);
+      } else if (sp.kind === 'gauge') {
+        if (map.id === 'clockmaker') {
+          status = game.deskDrawerUnlocked ? '✓' : '🔒';
+          solved = Boolean(game.deskDrawerUnlocked);
+        } else {
+          status = power ? '⚡' : 'OFF';
+          solved = power;
+        }
+      } else if (sp.kind === 'breakers') {
+        status = power ? '⚡ ON' : 'OFF';
+        solved = power;
+      } else if (sp.kind === 'reveal') {
+        status = power ? '💡' : 'Dim';
+        solved = Boolean(game.safeUnlocked);
+      } else if (sp.kind === 'drawer') {
+        status = game.drawerUnlocked ? '✓' : '🔒';
+        solved = Boolean(game.drawerUnlocked);
+      } else if (sp.kind === 'safe') {
+        status = game.safeUnlocked ? '✓' : '🔒';
+        solved = Boolean(game.safeUnlocked);
+      } else if (sp.kind === 'grinder') {
+        status = game.grinderSolved ? '✓' : '⚙️';
+        solved = Boolean(game.grinderSolved);
+      } else if (sp.kind === 'ledger') {
+        status = power ? '📖' : 'Dark';
+        solved = Boolean(game.drawerUnlocked);
+      } else if (sp.kind === 'extraPuzzle') {
+        status = game.extraSolved ? '✓' : '★';
+        solved = Boolean(game.extraSolved);
+      } else if (sp.kind === 'extraClue') {
+        status = game.extraSolved ? '✓' : '🔎';
+        solved = Boolean(game.extraSolved);
+      } else if (sp.kind === 'pickupA' || sp.kind === 'pickupB') {
+        status = '✨';
+      } else if (sp.kind === 'hatch') {
+        status = '⇄';
+      }
+      return { ...sp, status, solved };
+    });
 
   return (
     <div className={`esc-photo-wrap ${power ? 'is-lit' : 'is-dim'}`}>
@@ -470,14 +561,15 @@ function PaintedEscapeRoom({ map, roomSide, game, onInspect, activeSpot, showLab
           type="button"
           className={`esc-spot-btn ${activeSpot === spot.id ? 'is-active' : ''} ${
             spot.solved ? 'is-solved' : ''
-          } ${showLabels ? 'show-label' : ''}`}
+          } ${spot.hidden ? 'is-hidden-pickup' : ''} ${
+            showLabels && !spot.hidden ? 'show-label' : ''
+          }`}
           style={spot.style}
           onClick={() => onInspect(spot.id)}
           aria-label={`${spot.label}${spot.status ? ` (${spot.status})` : ''}`}
         >
           <span className="esc-spot-pill">
-            {spot.label}
-            {spot.status ? ` ${spot.status}` : ''}
+            {spot.hidden ? `✨ Inspect ${spot.label}` : `${spot.label}${spot.status ? ` ${spot.status}` : ''}`}
           </span>
         </button>
       ))}
@@ -494,8 +586,9 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
   const txt = map.text;
 
   const [activeSpot, setActiveSpot] = useState(null);
+  const [inspectedItemId, setInspectedItemId] = useState(null);
   const [showRules, setShowRules] = useState(false);
-  const [showLabels, setShowLabels] = useState(true);
+  const [showLabels, setShowLabels] = useState(false);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [hintText, setHintText] = useState('');
@@ -576,14 +669,19 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
 
   const solvedCount = useMemo(() => {
     let c = 0;
+    if (game.pickedA && game.pickedB) c += 1;
     if (game.powerOn) c += 1;
+    if (game.extraSolved) c += 1;
     if (game.drawerUnlocked && game.grinderSolved) c += 1;
     if (game.safeUnlocked) c += 1;
     if (game.clockSolved) c += 1;
     if (game.doorAUnlocked && game.doorBUnlocked) c += 1;
     return c;
   }, [
+    game.pickedA,
+    game.pickedB,
     game.powerOn,
+    game.extraSolved,
     game.drawerUnlocked,
     game.grinderSolved,
     game.safeUnlocked,
@@ -645,9 +743,189 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
     });
   };
 
+  // --- HIDDEN ITEM PICKUP & CHAPTER-SPECIFIC PUZZLE HANDLERS ---
+  const handlePickupHidden = async (which) => {
+    if (busy) return;
+    const isA = which === 'pickupA';
+    if (isA && game.pickedA) return;
+    if (!isA && game.pickedB) return;
+    const itemKey = isA ? 'extraA' : 'extraB';
+    playUnlock();
+    onActivity?.(`Found ${map.items[itemKey]?.name || 'a hidden item'}!`);
+    await mutateGame((current) => {
+      const g = current.game;
+      if ((isA && g.pickedA) || (!isA && g.pickedB)) return current;
+      const curMap = getEscapeMap(g.mapId);
+      const side = isA ? 'roomA' : 'roomB';
+      const curInv = [...normalizeList(g.inventory?.[side])];
+      if (!curInv.includes(itemKey)) curInv.push(itemKey);
+      const nextLog = [
+        ...normalizeList(g.log),
+        `✨ ${nameOf(uid)} ${isA ? curMap.text.pickupALog : curMap.text.pickupBLog}`,
+      ];
+      return {
+        ...current,
+        game: {
+          ...g,
+          pickedA: isA ? true : Boolean(g.pickedA),
+          pickedB: !isA ? true : Boolean(g.pickedB),
+          inventory: {
+            ...g.inventory,
+            [side]: curInv,
+          },
+          log: nextLog.slice(-14),
+        },
+      };
+    });
+    setActiveSpot(null);
+  };
+
+  const handleInstallPreTool = async (itemId, flagField, logText) => {
+    if (busy || !hasItem(itemId)) return;
+    playUnlock();
+    await mutateGame((current) => {
+      const g = current.game;
+      if (g[flagField]) return current;
+      const side = myRoomSide;
+      const nextInv = normalizeList(g.inventory?.[side]).filter((x) => x !== itemId);
+      const nextLog = [...normalizeList(g.log), logText];
+      return {
+        ...current,
+        game: {
+          ...g,
+          [flagField]: true,
+          inventory: {
+            ...g.inventory,
+            [side]: nextInv,
+          },
+          log: nextLog.slice(-14),
+        },
+      };
+    });
+  };
+
+  // Chapter 1 (Café) Unique Puzzle: Bean Balance Gram Scale (+1g / +7g / +13g / +29g + explicit Check!)
+  const handleAddBeans = async (delta) => {
+    if (busy || game.extraSolved || !hasItem('extraB')) return;
+    playTumbler();
+    setFeedback('');
+    await mutateGame((current) => {
+      const g = current.game;
+      if (g.extraSolved) return current;
+      const nextGrams = delta === 0 ? 0 : Math.min(200, (Number(g.gramsOnScale) || 0) + delta);
+      return {
+        ...current,
+        game: {
+          ...g,
+          gramsOnScale: nextGrams,
+        },
+      };
+    });
+  };
+
+  const handleCheckBeanScale = async () => {
+    if (busy || game.extraSolved || !hasItem('extraB')) return;
+    const curGrams = Number(game.gramsOnScale) || 0;
+    const target = Number(game.seed?.beanTargetGrams || 78);
+    if (curGrams !== target) {
+      playError();
+      setFeedback(
+        `The brass needle won’t level at ${curGrams}g — ask ${partnerName} to check the exact Roast Target Weight on the Chalkboard!`
+      );
+      return;
+    }
+    playUnlock();
+    setFeedback('');
+    await mutateGame((current) => {
+      const g = current.game;
+      if (g.extraSolved) return current;
+      const curMap = getEscapeMap(g.mapId);
+      const invB = normalizeList(g.inventory?.roomB).filter((x) => x !== 'extraB');
+      const nextLog = [
+        ...normalizeList(g.log),
+        `⚖️ ${nameOf(uid)} ${curMap.text.extraSolvedLog}`,
+      ];
+      return {
+        ...current,
+        game: {
+          ...g,
+          extraSolved: true,
+          inventory: { roomA: normalizeList(g.inventory?.roomA), roomB: invB },
+          log: nextLog.slice(-14),
+        },
+      };
+    });
+  };
+
+  // Chapter 2 (Clockmaker) Unique Puzzle: 3 Synchronized Pocket Watches -> Unlocks Cuckoo Chest & Winding Key!
+  const handleTurnPocketWatch = async (watchIdx) => {
+    if (busy || game.extraSolved || !game.powerOn) return;
+    playTumbler();
+    await mutateGame((current) => {
+      const g = current.game;
+      if (g.extraSolved) return current;
+      const curMap = getEscapeMap(g.mapId);
+      const nextHours = [0, 1, 2].map((i) => {
+        const cur = Number(g.pocketWatchHours?.[i] || 12);
+        return i === watchIdx ? (cur >= 12 ? 1 : cur + 1) : cur;
+      });
+      const target = normalizeList(g.seed?.watchTargetHours);
+      const matched =
+        target.length === 3 && nextHours.every((val, i) => val === Number(target[i]));
+      const invA = [...normalizeList(g.inventory?.roomA)];
+      const nextLog = [...normalizeList(g.log)];
+      if (matched) {
+        if (!invA.includes('tool')) invA.push('tool');
+        nextLog.push(`⌚ ${nameOf(uid)} ${curMap.text.extraSolvedLog}`);
+      }
+      return {
+        ...current,
+        game: {
+          ...g,
+          pocketWatchHours: nextHours,
+          extraSolved: matched ? true : g.extraSolved,
+          drawerUnlocked: matched ? true : g.drawerUnlocked,
+          inventory: { roomA: invA, roomB: normalizeList(g.inventory?.roomB) },
+          log: nextLog.slice(-14),
+        },
+      };
+    });
+  };
+
+  // Chapter 3 (Museum) Unique Puzzle: 4 CCTV Monitor Channel Loop
+  const handleTuneCctv = async (camIdx) => {
+    if (busy || game.extraSolved || !game.fuseInstalled) return;
+    playKeyBeep(String(camIdx + 1));
+    await mutateGame((current) => {
+      const g = current.game;
+      if (g.extraSolved) return current;
+      const curMap = getEscapeMap(g.mapId);
+      const nextCh = [0, 1, 2, 3].map((i) => {
+        const cur = Number(g.cctvChannels?.[i] || 1);
+        return i === camIdx ? (cur >= 9 ? 1 : cur + 1) : cur;
+      });
+      const target = normalizeList(g.seed?.cctvTargetChannels);
+      const matched =
+        target.length === 4 && nextCh.every((val, i) => val === Number(target[i]));
+      const nextLog = [...normalizeList(g.log)];
+      if (matched) {
+        nextLog.push(`📺 ${nameOf(uid)} ${curMap.text.extraSolvedLog}`);
+      }
+      return {
+        ...current,
+        game: {
+          ...g,
+          cctvChannels: nextCh,
+          extraSolved: matched ? true : g.extraSolved,
+          log: nextLog.slice(-14),
+        },
+      };
+    });
+  };
+
   // --- GAMEPLAY ACTIONS ---
   const handleToggleBreaker = async (idx) => {
-    if (busy || game.powerOn) return;
+    if (busy || game.powerOn || !game.fuseInstalled) return;
     playSwitch(!Boolean(game.breakers?.[idx]));
     onActivity?.('Adjusting switches...');
     await mutateGame((current) => {
@@ -708,7 +986,7 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
   };
 
   const handleRotateGear = async (idx) => {
-    if (busy || game.powerOn) return;
+    if (busy || game.powerOn || !game.fuseInstalled) return;
     playTumbler();
     onActivity?.('Aligning brass gears...');
     await mutateGame((current) => {
@@ -736,7 +1014,7 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
   };
 
   const handleCycleLaser = async (idx) => {
-    if (busy || game.powerOn) return;
+    if (busy || game.powerOn || !game.extraSolved) return;
     playSwitch(true);
     onActivity?.('Tuning laser relays...');
     await mutateGame((current) => {
@@ -765,6 +1043,11 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
 
   const handleCutMuseumWire = async (wireId) => {
     if (busy || game.grinderSolved || !game.lockerUnscrewed) return;
+    if (!hasItem('extraB')) {
+      playError();
+      setFeedback('Bare hands will trigger the alarm! Search the Security Room floor for Insulated Wire Cutters first.');
+      return;
+    }
     const cutSoFar = normalizeList(game.wiresCut);
     if (cutSoFar.includes(wireId)) return;
     const targetOrder = normalizeList(game.seed?.wireOrder);
@@ -796,9 +1079,10 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
       const g = current.game;
       if (g.grinderSolved) return current;
       const curMap = getEscapeMap(g.mapId);
-      const invB = [...normalizeList(g.inventory?.roomB)];
+      let invB = [...normalizeList(g.inventory?.roomB)];
       const nextLog = [...normalizeList(g.log)];
       if (allCut) {
+        invB = invB.filter((x) => x !== 'extraB');
         if (!invB.includes('scanner')) invB.push('scanner');
         nextLog.push(`🔦 ${nameOf(uid)} ${curMap.text.grinderSolvedLog}`);
       }
@@ -1052,59 +1336,139 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
 
   const handleSmartHint = async () => {
     let tip = '';
-    if (!game.powerOn) {
-      if (map.id === 'clockmaker') {
+    if (map.id === 'cafe') {
+      if (!game.pickedA) {
         tip =
           myRoomSide === 'roomA'
-            ? `Inspect your Tension Diagram and read the 4 Brass Gear arrow directions (↑/→/↓/←) to ${partnerName}.`
-            : `Ask ${partnerName} to read the 4 Brass Gear arrow directions from the Study’s Tension Diagram, then spin your 4 Brass Gears to match!`;
-      } else if (map.id === 'museum') {
-        tip =
-          myRoomSide === 'roomA'
-            ? `Inspect the Curator Plaque and tell ${partnerName} the 4 glowing crystal colors (Red/Green/Blue) in order.`
-            : `Ask ${partnerName} for the 4 crystal colors on the Curator Plaque, then tune your 4 Laser Relays to match!`;
-      } else {
+            ? 'Search around the Front Counter (hover or tap!) — check under the Glass Croissant Dome for a hidden fuse!'
+            : `Ask ${partnerName} to search the Front Counter (especially near the pastry dome) for a missing Copper Fuse Tube.`;
+      } else if (!game.fuseInstalled) {
+        tip = hasItem('extraA') && myRoomSide === 'roomA'
+          ? `Open the ${map.hatchName} on the right wall to slide the Copper Fuse Tube to ${partnerName}!`
+          : `Install the Copper Fuse Tube inside the Back Roastery Breaker Box!`;
+      } else if (!game.powerOn) {
         tip =
           myRoomSide === 'roomA'
             ? `Inspect ${txt.powerGaugeTitle} and read which of the 4 switches should be ON vs OFF to ${partnerName}.`
-            : `Ask ${partnerName} to inspect ${txt.powerGaugeTitle} in ${map.roomA.name}, then match those 4 switches in ${txt.breakerTitle}!`;
-      }
-    } else if (!game.drawerUnlocked) {
-      tip =
-        myRoomSide === 'roomA'
-          ? `Ask ${partnerName} for the 3-symbol sequence in ${txt.ledgerTitle}, then enter it into ${txt.drawerTitle}.`
-          : `Now that power is ON, open ${txt.ledgerTitle} and describe the 3 symbols in order to ${partnerName}!`;
-    } else if (!game.grinderSolved) {
-      if (map.id === 'museum' && game.lockerUnscrewed) {
+            : `Ask ${partnerName} to inspect ${txt.powerGaugeTitle}, then flip the 4 Breaker switches to match!`;
+      } else if (!game.pickedB) {
+        tip =
+          myRoomSide === 'roomB'
+            ? 'Search the Back Roastery floor/crates (hover or tap!) for a hidden Brass Bean Scoop!'
+            : `Ask ${partnerName} to search around the crates in the Back Roastery for a Brass Bean Scoop.`;
+      } else if (!game.extraSolved) {
         tip =
           myRoomSide === 'roomA'
-            ? `Check inside your unlocked Crown Case — there is a 3-color Wire Disarm Sticker for ${partnerName}’s Security Locker!`
-            : `Ask ${partnerName} to open their unlocked Crown Case and read the 3-color Wire Disarm Order!`;
-      } else if (hasItem('tool') && myRoomSide === 'roomA') {
-        tip = `Slide the ${map.items.tool.name} through the ${map.hatchName} to ${partnerName}!`;
-      } else if (hasItem('tool') && myRoomSide === 'roomB') {
-        tip = `Open ${txt.grinderTitle} and use the ${map.items.tool.name}!`;
+            ? `Inspect the illuminated Menu Chalkboard and read the Roast Target Weight (in grams) to ${partnerName}!`
+            : `Open the Bean Scale on the crate and use your Brass Scoop to match the exact Roast Weight from ${partnerName}’s Chalkboard!`;
+      } else if (!game.drawerUnlocked) {
+        tip =
+          myRoomSide === 'roomA'
+            ? `Ask ${partnerName} for the 3-symbol order in the unlocked Recipe Ledger, then enter it into the Tip Drawer.`
+            : `The Recipe Ledger clasp popped open! Read the 3 symbols in order to ${partnerName}.`;
+      } else if (!game.grinderSolved) {
+        tip = hasItem('tool') && myRoomSide === 'roomA'
+          ? `Open the ${map.hatchName} on the wall to pass the Brass Crank Handle to ${partnerName}!`
+          : `Use the Brass Crank Handle on the Antique Roast Grinder in the Back Roastery!`;
+      } else if (!game.safeUnlocked) {
+        tip = hasItem('scanner') && myRoomSide === 'roomB'
+          ? `Open the ${map.hatchName} on the left wall to slide the Amber Glass Lens to ${partnerName}!`
+          : `Sweep the Amber Glass Lens across the Menu Chalkboard to read the 4 Safe digits for ${partnerName}!`;
+      } else if (!game.clockSolved) {
+        tip = `Read the Closing Bell time from the Roast Grinder tray and set the Grand Café Wall Clock to match!`;
       } else {
-        tip = `Pass the ${map.items.tool.name} through the ${map.hatchName} to use on ${txt.grinderTitle}.`;
+        tip = `Exchange the Front & Back Exit Seal numbers (found inside the Safe and Clock) and unlock both exit doors!`;
       }
-    } else if (!game.safeUnlocked) {
-      if (hasItem('scanner') && myRoomSide === 'roomB') {
-        tip = `Slide the ${map.items.scanner.name} through the ${map.hatchName} to ${partnerName}!`;
-      } else if (hasItem('scanner') && myRoomSide === 'roomA') {
-        tip = `Open ${txt.revealTitle} and sweep your ${map.items.scanner.name} across it to reveal the 4 Safe digits for ${partnerName}!`;
+    } else if (map.id === 'clockmaker') {
+      if (!game.pickedB) {
+        tip =
+          myRoomSide === 'roomB'
+            ? 'Look closely along the front-left edge of the Gear Room workbench (hover or tap!) for a Tiny Desk Key!'
+            : `Ask ${partnerName} to search the front-left workbench in the Gear Room for a Tiny Desk Key.`;
+      } else if (!game.deskDrawerUnlocked) {
+        tip = hasItem('extraB') && myRoomSide === 'roomB'
+          ? `Open the ${map.hatchName} on the left wall to send the Tiny Desk Key to ${partnerName}!`
+          : `Use the Tiny Desk Key to unlock the center Desk Drawer in the Study!`;
+      } else if (!game.pickedA) {
+        tip =
+          myRoomSide === 'roomA'
+            ? 'Search the back right credenza near the brass orrery (hover or tap!) for a Brass Caliper Wrench!'
+            : `Ask ${partnerName} to search the back right shelf in the Study for a Brass Caliper Wrench.`;
+      } else if (!game.fuseInstalled) {
+        tip = hasItem('extraA') && myRoomSide === 'roomA'
+          ? `Open the ${map.hatchName} on the right wall to send the Brass Caliper Wrench to ${partnerName}!`
+          : `Use the Brass Caliper Wrench on the jammed 4 Brass Gears in the Gear Room!`;
+      } else if (!game.powerOn) {
+        tip =
+          myRoomSide === 'roomA'
+            ? `Read the 4 Brass Gear arrow directions (↑/→/↓/←) inside your unlocked Desk Drawer to ${partnerName}.`
+            : `Spin all 4 Brass Gears to match the arrow directions inside ${partnerName}’s Desk Drawer!`;
+      } else if (!game.extraSolved) {
+        tip =
+          myRoomSide === 'roomA'
+            ? `Ask ${partnerName} for the 3 Pocket Watch hours from the Horology Manual, then dial the 3 Pocket Watches on your left desk!`
+            : `Read the 3 Pocket Watch calibration hours (Solar, Lunar, Astral) from the lit Horology Manual to ${partnerName}!`;
+      } else if (!game.grinderSolved) {
+        tip = hasItem('tool') && myRoomSide === 'roomA'
+          ? `Open the ${map.hatchName} on the wall to pass the Brass Winding Key to ${partnerName}!`
+          : `Use the Brass Winding Key on the Pendulum Clockwork Tower!`;
+      } else if (!game.safeUnlocked) {
+        tip = hasItem('scanner') && myRoomSide === 'roomB'
+          ? `Open the ${map.hatchName} on the wall to send the Prism Monocle to ${partnerName}!`
+          : `Sweep the Prism Monocle across the Celestial Blueprint for the 4 Roman Numerals, then enter them into the Roman Safe!`;
+      } else if (!game.clockSolved) {
+        tip = `Read the Grandfather Chime time from the Pendulum Tower and chime the Study’s Grandfather Clock!`;
       } else {
-        tip = `Use the ${map.items.scanner.name} on ${txt.revealTitle} to find the 4-digit code for ${txt.safeTitle}.`;
+        tip = `Exchange the Study & Gear Vault Seal numbers (inside the Safe and Grandfather Clock) and unlock both exits!`;
       }
-    } else if (!game.clockSolved) {
-      tip =
-        myRoomSide === 'roomA'
-          ? `Ask ${partnerName} for the time inside ${txt.grinderTitle}, then set ${txt.clockTitle} to that exact time!`
-          : `Re-open ${txt.grinderTitle} to read the exact clock time and share it with ${partnerName}!`;
     } else {
-      tip =
-        myRoomSide === 'roomA'
-          ? `Share the ${txt.clockSealName} # from ${txt.clockTitle}, and ask ${partnerName} for your ${txt.safeSealName} # (inside their Safe) to unlock ${txt.doorATitle}!`
-          : `Share the ${txt.safeSealName} # from ${txt.safeTitle}, and ask ${partnerName} for your ${txt.clockSealName} # (in their Clock) to unlock ${txt.doorBTitle}!`;
+      // Museum Heist
+      if (!game.pickedA) {
+        tip =
+          myRoomSide === 'roomA'
+            ? 'Search around the left Marble Statue in the Gallery (hover or tap!) for a hidden Curator Magnetic Chip!'
+            : `Ask ${partnerName} to search beside the left Marble Statue in the Gallery for a Magnetic Chip.`;
+      } else if (!game.fuseInstalled) {
+        tip = hasItem('extraA') && myRoomSide === 'roomA'
+          ? `Open the ${map.hatchName} on the right wall to pass the Curator Magnetic Chip to ${partnerName}!`
+          : `Insert the Curator Magnetic Chip into the 4 CCTV Monitors console in the Security Room!`;
+      } else if (!game.extraSolved) {
+        tip =
+          myRoomSide === 'roomA'
+            ? `Inspect the small Brass Wall Panel beneath the Marble Hall Clock and read the 4 CCTV channel numbers (CAM 1–4) to ${partnerName}!`
+            : `Ask ${partnerName} to check the Brass Wall Panel under the Hall Clock, then tune all 4 CCTV Monitors to match!`;
+      } else if (!game.powerOn) {
+        tip =
+          myRoomSide === 'roomA'
+            ? `Inspect the Curator Plaque and tell ${partnerName} the 4 glowing crystal colors (Ruby/Emerald/Sapphire) in order.`
+            : `Match the 4 Laser Relay crystals to the colors on ${partnerName}’s Curator Plaque!`;
+      } else if (!game.drawerUnlocked) {
+        tip =
+          myRoomSide === 'roomA'
+            ? `Ask ${partnerName} for the 3-emblem sequence in the Artifact Catalog, then unlock the Crown Display Case.`
+            : `Read the 3 artifact emblems in the Artifact Catalog to ${partnerName}!`;
+      } else if (!game.grinderSolved) {
+        if (!game.lockerUnscrewed) {
+          tip = hasItem('tool') && myRoomSide === 'roomA'
+            ? `Open the ${map.hatchName} on the wall to pass the Brass Screwdriver to ${partnerName}!`
+            : `Use the Brass Screwdriver on the bolted Security Locker!`;
+        } else if (!game.pickedB) {
+          tip =
+            myRoomSide === 'roomB'
+              ? 'Search the bottom-left floor of the Security Room (hover or tap!) for Insulated Wire Cutters!'
+              : `Ask ${partnerName} to search the bottom-left floor of the Security Room for Wire Cutters.`;
+        } else {
+          tip = `Check the 3-color Wire Disarm Sticker inside the unlocked Crown Case, and cut the wires in order with your Wire Cutters!`;
+        }
+      } else if (!game.safeUnlocked) {
+        tip = hasItem('scanner') && myRoomSide === 'roomB'
+          ? `Open the ${map.hatchName} on the left wall to pass the UV Flashlight to ${partnerName}!`
+          : `Sweep the UV Flashlight over the Renaissance Painting to read the 4 Archive Safe digits for ${partnerName}!`;
+      } else if (!game.clockSolved) {
+        tip = `Read the Guard Shift Reset time from the Security Locker and set the Marble Hall Clock to match!`;
+      } else {
+        tip = `Exchange the Gallery & Security Override Seal numbers (inside the Safe and Clock) and unlock both exits!`;
+      }
     }
 
     setHintText(tip);
@@ -1226,7 +1590,247 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
     let title = '';
     let body = null;
 
-    if (activeSpot === 'hatch') {
+    if (activeSpot === 'pickupA' || activeSpot === 'pickupB') {
+      const itemKey = activeSpot === 'pickupA' ? 'extraA' : 'extraB';
+      const foundItem = map.items[itemKey];
+      title = `Hidden Discovery — ${foundItem?.name || 'Item'}`;
+      body = (
+        <div className="esc-modal-stack">
+          <div className="esc-door-key-row">
+            <EscapeItemThumb item={foundItem} className="esc-door-key-thumb" />
+            <div>
+              <div className="muted-tiny">HIDDEN ITEM FOUND</div>
+              <strong>
+                {foundItem?.icon} {foundItem?.name}
+              </strong>
+              <p className="muted-tiny" style={{ margin: '4px 0 0' }}>
+                {foundItem?.desc}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={busy}
+            onClick={() => handlePickupHidden(activeSpot)}
+          >
+            ✋ Take {foundItem?.name} into Pocket
+          </button>
+        </div>
+      );
+    } else if (activeSpot === 'extraClue') {
+      const cctvTargets = normalizeList(game.seed?.cctvTargetChannels);
+      title = 'Gallery Wall — Security Feed Panel';
+      body = (
+        <div className="esc-modal-stack">
+          <p className="muted-text">
+            A concealed brass maintenance panel beneath the Marble Clock lists the exact loop-freeze
+            channels for the 4 CCTV Monitors in <strong>{partnerName}’s Security Room</strong>:
+          </p>
+          <div className="esc-schematic-grid">
+            {['CAM 1', 'CAM 2', 'CAM 3', 'CAM 4'].map((lbl, i) => (
+              <div key={lbl} className="esc-schematic-cell is-on">
+                <span className="esc-schematic-label">{lbl}</span>
+                <strong className="esc-schematic-state">CH {cctvTargets[i] || 1}</strong>
+              </div>
+            ))}
+          </div>
+          <p className="muted-tiny">
+            Tell <strong>{partnerName}</strong> these 4 channel numbers so they can loop the CCTV
+            monitors and unlock the Laser Relays!
+          </p>
+        </div>
+      );
+    } else if (activeSpot === 'extraPuzzle') {
+      if (map.id === 'cafe') {
+        const curGrams = Number(game.gramsOnScale) || 0;
+        const targetGrams = Number(game.seed?.beanTargetGrams || 75);
+        title = 'Back Roastery — Bean Balance Scale';
+        body = game.extraSolved ? (
+          <div className="esc-modal-stack">
+            <div className="esc-success-banner">
+              ⚖️ Balanced at exactly <strong>{targetGrams}g</strong>! The brass clasp on the Recipe
+              Ledger popped open!
+            </div>
+          </div>
+        ) : !game.powerOn ? (
+          <div className="esc-modal-stack">
+            <div className="esc-dark-note">
+              🌑 It’s too dark to read the gram markings on the scale. Restore café power first!
+            </div>
+          </div>
+        ) : !hasItem('extraB') ? (
+          <div className="esc-modal-stack">
+            <div className="esc-dark-note">
+              The brass balance pan is empty — you need a calibrated <strong>Brass Bean Scoop</strong>{' '}
+              to measure beans. Search around the crates in your room!
+            </div>
+          </div>
+        ) : (
+          <div className="esc-modal-stack">
+            <p className="muted-text">
+              Ask <strong>{partnerName}</strong> to read today’s <strong>Roast Target Weight</strong>{' '}
+              from the illuminated Menu Chalkboard, then scoop beans onto the pan to match it:
+            </p>
+            <div className="esc-scale-readout">
+              <span className="muted-tiny">CURRENT WEIGHT ON SCALE</span>
+              <strong>{curGrams} g</strong>
+            </div>
+            <div className="esc-scale-btns">
+              <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => handleAddBeans(1)}>
+                +1g
+              </button>
+              <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => handleAddBeans(7)}>
+                +7g
+              </button>
+              <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => handleAddBeans(13)}>
+                +13g
+              </button>
+              <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => handleAddBeans(29)}>
+                +29g
+              </button>
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ flex: 1 }}
+                disabled={busy || curGrams === 0}
+                onClick={handleCheckBeanScale}
+              >
+                ⚖️ Check Balance ({curGrams}g)
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={busy || curGrams === 0}
+                onClick={() => handleAddBeans(0)}
+              >
+                Empty Pan
+              </button>
+            </div>
+            {feedback && <p className="error-text">{feedback}</p>}
+          </div>
+        );
+      } else if (map.id === 'clockmaker') {
+        const watchNames = ['Solar Watch', 'Lunar Watch', 'Astral Watch'];
+        const curHours = normalizeList(game.pocketWatchHours);
+        title = 'Study Desk — Three Synchronized Pocket Watches';
+        body = game.extraSolved ? (
+          <div className="esc-modal-stack">
+            <div className="esc-success-banner">
+              ⌚ All 3 Pocket Watches aligned! The Cuckoo Brass Chest sprang open — you took the{' '}
+              <strong>{map.items.tool.icon} {map.items.tool.name}</strong>!
+            </div>
+            <p className="muted-tiny">
+              Remember: open the <strong>{map.hatchName}</strong> on your room’s wall whenever you
+              want to pass an item to {partnerName}.
+            </p>
+          </div>
+        ) : !game.powerOn ? (
+          <div className="esc-modal-stack">
+            <div className="esc-dark-note">
+              🌑 The pocket watch gears are frozen until the Mainspring Power is restored in the Gear Room!
+            </div>
+          </div>
+        ) : (
+          <div className="esc-modal-stack">
+            <p className="muted-text">
+              Ask <strong>{partnerName}</strong> to read the 3 calibration hours from the lit{' '}
+              <strong>Horology Manual</strong>, then tap each Pocket Watch to turn its hour hand:
+            </p>
+            <div className="esc-watch-row">
+              {watchNames.map((wName, i) => {
+                const hr = Number(curHours[i] || 12);
+                const ang = (hr % 12) * 30;
+                return (
+                  <button
+                    key={wName}
+                    type="button"
+                    className="esc-watch-btn"
+                    disabled={busy}
+                    onClick={() => handleTurnPocketWatch(i)}
+                  >
+                    <span className="muted-tiny">{wName}</span>
+                    <div className="esc-watch-face">
+                      <span
+                        className="esc-watch-hand"
+                        style={{ transform: `rotate(${ang}deg)` }}
+                      />
+                    </div>
+                    <strong>{hr}:00</strong>
+                    <span className="muted-tiny">Tap +1 Hr</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      } else {
+        // Museum 4 CCTV Monitors
+        const curCh = normalizeList(game.cctvChannels);
+        title = 'Security Room — 4 CCTV Security Monitors';
+        body = game.extraSolved ? (
+          <div className="esc-modal-stack">
+            <div className="esc-success-banner">
+              📺 All 4 CCTV cameras are looped and frozen! The <strong>Laser Relay Box</strong>{' '}
+              override is now unlocked.
+            </div>
+          </div>
+        ) : !game.fuseInstalled ? (
+          <div className="esc-modal-stack">
+            <p className="muted-text">
+              The CCTV console is locked in Guardian Mode — it needs a{' '}
+              <strong>Curator Magnetic Chip</strong> inserted into the reader slot.
+            </p>
+            {hasItem('extraA') ? (
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={busy}
+                onClick={() =>
+                  handleInstallPreTool(
+                    'extraA',
+                    'fuseInstalled',
+                    `💳 ${nameOf(uid)} inserted the Curator Magnetic Chip — CCTV channel tuning unlocked!`
+                  )
+                }
+              >
+                💳 Insert Curator Magnetic Chip
+              </button>
+            ) : (
+              <div className="esc-dark-note">
+                Ask <strong>{partnerName}</strong> to search the Gallery (near the Marble Statues)
+                and pass the Magnetic Chip through the {map.hatchName}!
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="esc-modal-stack">
+            <p className="muted-text">
+              Ask <strong>{partnerName}</strong> to inspect the small <strong>Brass Wall Panel</strong>{' '}
+              under the Hall Clock for the 4 loop channels, then tap each monitor to tune (CH 1–9):
+            </p>
+            <div className="esc-cctv-grid">
+              {['CAM 1', 'CAM 2', 'CAM 3', 'CAM 4'].map((cam, i) => (
+                <button
+                  key={cam}
+                  type="button"
+                  className="esc-cctv-screen"
+                  disabled={busy}
+                  onClick={() => handleTuneCctv(i)}
+                >
+                  <span className="esc-cctv-rec">● LIVE</span>
+                  <span className="esc-cctv-lbl">{cam}</span>
+                  <strong className="esc-cctv-ch">CH {curCh[i] || 1}</strong>
+                  <span className="muted-tiny">Tap to tune</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      }
+    } else if (activeSpot === 'hatch') {
       title = `${map.hatchName} ⇄`;
       body = (
         <div className="esc-modal-stack">
@@ -1278,7 +1882,34 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
       title = txt.powerGaugeTitle;
       if (map.id === 'clockmaker') {
         const gearTargets = normalizeList(game.seed?.gearTarget);
-        body = (
+        body = !game.deskDrawerUnlocked ? (
+          <div className="esc-modal-stack">
+            <p className="muted-text">
+              The Study’s center desk drawer is locked with a tiny brass keyhole.
+            </p>
+            {hasItem('extraB') ? (
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={busy}
+                onClick={() =>
+                  handleInstallPreTool(
+                    'extraB',
+                    'deskDrawerUnlocked',
+                    `🗝️ ${nameOf(uid)} unlocked the Study Desk Drawer and uncovered the Gear Alignment Diagram!`
+                  )
+                }
+              >
+                🗝️ Unlock Drawer with Tiny Desk Key
+              </button>
+            ) : (
+              <div className="esc-dark-note">
+                You need a <strong>Tiny Desk Key</strong>! Ask <strong>{partnerName}</strong> to
+                search the Gear Room workbench and pass it through the {map.hatchName}.
+              </div>
+            )}
+          </div>
+        ) : (
           <div className="esc-modal-stack">
             <p className="muted-text">{game.powerOn ? txt.powerGaugeOn : txt.powerGaugeOff}</p>
             <div className="esc-schematic-grid">
@@ -1366,12 +1997,40 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
     } else if (activeSpot === 'breakers') {
       title = txt.breakerTitle;
       if (map.id === 'clockmaker') {
-        body = (
+        body = !game.fuseInstalled ? (
+          <div className="esc-modal-stack">
+            <p className="muted-text">
+              The 4 giant Brass Gears are rusted tight and won’t budge by hand!
+            </p>
+            {hasItem('extraA') ? (
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={busy}
+                onClick={() =>
+                  handleInstallPreTool(
+                    'extraA',
+                    'fuseInstalled',
+                    `🔧 ${nameOf(uid)} loosened the jammed Brass Gears with the Caliper Wrench!`
+                  )
+                }
+              >
+                🔧 Loosen Jammed Gears with Caliper Wrench
+              </button>
+            ) : (
+              <div className="esc-dark-note">
+                You need a <strong>Brass Caliper Wrench</strong> to loosen these gears. Ask{' '}
+                <strong>{partnerName}</strong> to search the Study shelf and send it via the{' '}
+                {map.hatchName}!
+              </div>
+            )}
+          </div>
+        ) : (
           <div className="esc-modal-stack">
             <p className="muted-text">
               {game.powerOn
                 ? txt.breakerOn
-                : `Tap each Brass Gear to spin it 90° until all 4 pointers match ${partnerName}’s Tension Diagram:`}
+                : `Tap each Brass Gear to spin it 90° until all 4 pointers match ${partnerName}’s Desk Drawer Diagram:`}
             </p>
             <div className="esc-breaker-row">
               {map.switches.map((lbl, i) => {
@@ -1401,7 +2060,14 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
           </div>
         );
       } else if (map.id === 'museum') {
-        body = (
+        body = !game.extraSolved ? (
+          <div className="esc-modal-stack">
+            <div className="esc-dark-note">
+              🚨 <strong>SECURITY LOCKOUT:</strong> The 4 CCTV Monitors are actively watching this
+              panel! Loop-freeze all 4 CCTV Monitors first before overriding the Laser Relays.
+            </div>
+          </div>
+        ) : (
           <div className="esc-modal-stack">
             <p className="muted-text">
               {game.powerOn
@@ -1434,7 +2100,36 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
           </div>
         );
       } else {
-        body = (
+        body = !game.fuseInstalled ? (
+          <div className="esc-modal-stack">
+            <p className="muted-text">
+              The main fuse socket inside the Breaker Box is blown and empty! The switches have no
+              current until a replacement fuse is installed.
+            </p>
+            {hasItem('extraA') ? (
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={busy}
+                onClick={() =>
+                  handleInstallPreTool(
+                    'extraA',
+                    'fuseInstalled',
+                    `⚡ ${nameOf(uid)} snapped the Copper Fuse Tube into the Breaker Box!`
+                  )
+                }
+              >
+                ⚡ Install Copper Fuse Tube
+              </button>
+            ) : (
+              <div className="esc-dark-note">
+                You need a <strong>Copper Fuse Tube</strong>! Ask <strong>{partnerName}</strong> to
+                search the Front Counter (hint: check the pastry dome!) and send it through the{' '}
+                {map.hatchName}.
+              </div>
+            )}
+          </div>
+        ) : (
           <div className="esc-modal-stack">
             <p className="muted-text">{game.powerOn ? txt.breakerOn : txt.breakerOff}</p>
             <div className="esc-breaker-row">
@@ -1462,9 +2157,37 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
     } else if (activeSpot === 'ledger') {
       title = txt.ledgerTitle;
       const symSeq = normalizeList(game.seed?.symbolCode);
+      const watchTargets = normalizeList(game.seed?.watchTargetHours);
       body = !game.powerOn ? (
         <div className="esc-modal-stack">
           <div className="esc-dark-note">{txt.ledgerDark}</div>
+        </div>
+      ) : map.id === 'cafe' && !game.extraSolved ? (
+        <div className="esc-modal-stack">
+          <div className="esc-dark-note">
+            🔒 The Recipe Ledger is held shut by a brass counterweight clasp wired to the{' '}
+            <strong>Bean Balance Scale</strong> on the crates behind you! Weigh out the exact Roast
+            Target Weight from {partnerName}’s Chalkboard to release it.
+          </div>
+        </div>
+      ) : map.id === 'clockmaker' ? (
+        <div className="esc-modal-stack">
+          <p className="muted-text">{txt.ledgerPrompt}</p>
+          <div className="esc-parchment-book">
+            <div className="esc-symbol-strip">
+              {['Solar Watch', 'Lunar Watch', 'Astral Watch'].map((wName, idx) => (
+                <div key={wName} className="esc-symbol-badge">
+                  <span className="esc-symbol-order">#{idx + 1}</span>
+                  <strong style={{ fontSize: 22 }}>{watchTargets[idx] || 12}:00</strong>
+                  <span className="muted-tiny">{wName}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <p className="muted-tiny">
+            Tell <strong>{partnerName}</strong> these 3 exact hours to synchronize the Pocket Watches
+            on the Study desk!
+          </p>
         </div>
       ) : (
         <div className="esc-modal-stack">
@@ -1494,7 +2217,8 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
       body = game.drawerUnlocked ? (
         <div className="esc-modal-stack">
           <div className="esc-success-banner">
-            🔓 Unlocked! You found the <strong>{map.items.tool.icon} {map.items.tool.name}</strong>.
+            🔓 Unlocked! You found the <strong>{map.items.tool.icon} {map.items.tool.name}</strong>{' '}
+            (placed in your Pocket).
           </div>
           {map.id === 'museum' && wireSeq.length === 3 && (
             <div className="esc-clue-card">
@@ -1515,16 +2239,16 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
               </p>
             </div>
           )}
-          {hasItem('tool') && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => handleSendViaHatch('tool')}
-              disabled={busy}
-            >
-              ⇄ Slide {map.items.tool.name} through {map.hatchName} to {partnerName}
-            </button>
-          )}
+          <p className="muted-tiny">
+            Need to send an item to {partnerName}? Close this window and use the{' '}
+            <strong>{map.hatchName} ⇄</strong> on your room wall.
+          </p>
+        </div>
+      ) : map.id === 'clockmaker' ? (
+        <div className="esc-modal-stack">
+          <div className="esc-dark-note">
+            🔒 {txt.drawerPrompt}
+          </div>
         </div>
       ) : (
         <div className="esc-modal-stack">
@@ -1572,26 +2296,18 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
               🕰️ “{txt.clockNoteLabel} {formatClock(ct.hour, ct.minute)}”
             </div>
             <p className="muted-tiny" style={{ margin: '6px 0 0' }}>
-              Tell <strong>{partnerName}</strong> this exact time for their Clock!
+              Tell <strong>{partnerName}</strong> this exact time for their Clock! (Use the{' '}
+              <strong>{map.hatchName} ⇄</strong> in your room to pass the {map.items.scanner.name}.)
             </p>
           </div>
-          {hasItem('scanner') && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => handleSendViaHatch('scanner')}
-              disabled={busy}
-            >
-              ⇄ Slide {map.items.scanner.icon} {map.items.scanner.name} through {map.hatchName} to {partnerName}
-            </button>
-          )}
         </div>
       ) : map.id === 'museum' && game.lockerUnscrewed ? (
         <div className="esc-modal-stack">
           <p className="muted-text">
-            Lid unscrewed! Three live alarm wires guard the UV Flashlight inside. Ask{' '}
-            <strong>{partnerName}</strong> for the <strong>Wire Disarm Sticker</strong> inside the
-            Crown Case and cut them in exact order ({cutList.length}/3 cut):
+            Lid unscrewed! Three live alarm wires guard the UV Flashlight inside.{' '}
+            {hasItem('extraB')
+              ? `Using your Insulated Wire Cutters, cut them in the exact order from ${partnerName}’s Crown Case (${cutList.length}/3 cut):`
+              : 'You need Insulated Wire Cutters before touching live wires — search the Security Room floor!'}
           </p>
           <div className="esc-wire-panel">
             {['red', 'gold', 'blue'].map((wId) => {
@@ -1646,6 +2362,14 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
         </div>
       ) : (
         <div className="esc-modal-stack">
+          {map.id === 'cafe' && (
+            <div className="esc-clue-card">
+              <div className="muted-tiny">CHALKED AT TOP OF MENU (FOR ROASTERY SCALE):</div>
+              <div className="esc-big-clue">
+                ⚖️ Tonight’s Roast Target: <strong>{game.seed?.beanTargetGrams || 75}g</strong>
+              </div>
+            </div>
+          )}
           <div
             className={`esc-chalkboard-closeup is-style-${map.scannerStyle} ${
               lensActive ? 'is-lens-on' : ''
@@ -2033,7 +2757,7 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
           <span className="calm-game-name">{map.title}</span>
           <span className="pill pill-warm">{myRoomMeta.short}</span>
           <span className="pill pill-soft">
-            ⏱ {formatTimeMMSS(elapsedMs)} · {solvedCount}/5 Solved
+            ⏱ {formatTimeMMSS(elapsedMs)} · {solvedCount}/7 Solved
           </span>
         </div>
         <div className="stage-actions">
@@ -2157,7 +2881,10 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
 
               <div className="esc-dock-slots">
                 {myInventory.length === 0 ? (
-                  <div className="esc-dock-empty" title="Find items in the room or receive them through the wall hatch">
+                  <div
+                    className="esc-dock-empty"
+                    title="Hover or tap around your room to discover hidden items, or receive them through the wall hatch"
+                  >
                     Empty
                   </div>
                 ) : (
@@ -2165,33 +2892,25 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
                     const it = map.items[itemId];
                     if (!it) return null;
                     return (
-                      <div key={itemId} className="esc-dock-slot" title={`${it.name}: ${it.desc}`}>
+                      <button
+                        key={itemId}
+                        type="button"
+                        className="esc-dock-slot is-inspectable"
+                        onClick={() => {
+                          playClick();
+                          setInspectedItemId(itemId);
+                        }}
+                        title={`${it.name} — tap to inspect`}
+                      >
                         <EscapeItemThumb item={it} className="esc-dock-img" />
                         <span className="esc-dock-name">{it.short}</span>
-                        <button
-                          type="button"
-                          className="esc-dock-send"
-                          disabled={busy}
-                          onClick={() => handleSendViaHatch(itemId)}
-                          title={`Send ${it.name} through ${map.hatchName} to ${partnerName}`}
-                        >
-                          Send ⇄
-                        </button>
-                      </div>
+                      </button>
                     );
                   })
                 )}
               </div>
 
               <div className="esc-dock-actions">
-                <button
-                  type="button"
-                  className="esc-dock-action-btn"
-                  onClick={() => setActiveSpot('hatch')}
-                  title={`Open ${map.hatchName}`}
-                >
-                  ⇄
-                </button>
                 <button
                   type="button"
                   className="esc-dock-action-btn is-hint"
@@ -2204,6 +2923,40 @@ export function CafeEscapeGame({ room, uid, onExitToLobby, onActivity }) {
               </div>
             </aside>
           </div>
+
+          {inspectedItemId && map.items[inspectedItemId] && (
+            <div className="modal-backdrop esc-modal-backdrop" onClick={() => setInspectedItemId(null)}>
+              <div className="card modal-card esc-modal-card" onClick={(e) => e.stopPropagation()}>
+                <div className="modal-body esc-modal-body">
+                  <div className="esc-door-key-row">
+                    <EscapeItemThumb item={map.items[inspectedItemId]} className="esc-door-key-thumb" />
+                    <div>
+                      <div className="muted-tiny">IN YOUR POCKET</div>
+                      <strong>
+                        {map.items[inspectedItemId].icon} {map.items[inspectedItemId].name}
+                      </strong>
+                      <p className="muted-tiny" style={{ margin: '4px 0 0' }}>
+                        {map.items[inspectedItemId].desc}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="muted-tiny" style={{ margin: '10px 0 0' }}>
+                    To pass this item to {partnerName}, find and open your room’s{' '}
+                    <strong>{map.hatchName}</strong>.
+                  </p>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => setInspectedItemId(null)}
+                    >
+                      Close
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* SHARED DISCOVERY LOG & TEAM CLUE NOTES */}
           <div className="esc-bottom-grid">

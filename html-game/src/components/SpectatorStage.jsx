@@ -2193,8 +2193,18 @@ export function SpectatorStage({ room, uid, onToggleSpectator }) {
     const invA = normalizeList(game.inventory?.roomA);
     const invB = normalizeList(game.inventory?.roomB);
     const steps = [
-      { label: '⚡ Power / Relays', done: Boolean(game.powerOn) },
-      { label: '🔓 Symbol Lock & Tool', done: Boolean(game.drawerUnlocked && game.grinderSolved) },
+      { label: '✨ Hidden Tools Found', done: Boolean(game.pickedA && game.pickedB) },
+      { label: '⚡ Power / Grid', done: Boolean(game.powerOn) },
+      {
+        label:
+          map.id === 'cafe'
+            ? '⚖️ Bean Scale'
+            : map.id === 'clockmaker'
+            ? '⌚ 3 Pocket Watches'
+            : '📺 CCTV Loop',
+        done: Boolean(game.extraSolved),
+      },
+      { label: '🔓 Mechanism & Tool', done: Boolean(game.drawerUnlocked && game.grinderSolved) },
       { label: '🗝️ Safe Cracked', done: Boolean(game.safeUnlocked) },
       { label: '🕰️ Clock Chimed', done: Boolean(game.clockSolved) },
       { label: '🚪 Dual Exit Doors', done: Boolean(game.doorAUnlocked && game.doorBUnlocked) },
@@ -2205,7 +2215,7 @@ export function SpectatorStage({ room, uid, onToggleSpectator }) {
       <div className="spec-body">
         <div className="spec-summary-row">
           <span className="pill pill-warm">
-            {game.phase === 'escaped' ? '🎉 Escaped!' : `${map.title} · ${doneCount}/5 Solved`}
+            {game.phase === 'escaped' ? '🎉 Escaped!' : `${map.title} · ${doneCount}/7 Solved`}
           </span>
           <span className="pill pill-soft">⇄ {game.hatchCount || 0} Transfers</span>
         </div>

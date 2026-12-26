@@ -8611,3 +8611,182 @@ option {
   width: 30px;
   height: 42px;
 }
+
+/* ==========================================================================
+   ESCAPE ROOMS: HIDDEN HOVER/TAP ITEMS + NEW CHAPTER PUZZLES (SCALE / WATCHES / CCTV)
+   ========================================================================== */
+/* Hidden discoverable items: completely invisible until hovered with mouse or tapped with finger! */
+.esc-spot-btn.is-hidden-pickup {
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.esc-spot-btn.is-hidden-pickup .esc-spot-pill {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.esc-spot-btn.is-hidden-pickup:hover,
+.esc-spot-btn.is-hidden-pickup:active,
+.esc-spot-btn.is-hidden-pickup:focus-visible,
+.esc-spot-btn.is-hidden-pickup.is-active {
+  border: 2px solid rgba(250, 214, 118, 0.92) !important;
+  background: radial-gradient(circle, rgba(250, 214, 118, 0.24) 0%, transparent 72%) !important;
+  box-shadow: 0 0 18px rgba(250, 214, 118, 0.55) !important;
+}
+
+.esc-spot-btn.is-hidden-pickup:hover .esc-spot-pill,
+.esc-spot-btn.is-hidden-pickup:active .esc-spot-pill,
+.esc-spot-btn.is-hidden-pickup:focus-visible .esc-spot-pill,
+.esc-spot-btn.is-hidden-pickup.is-active .esc-spot-pill {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Pocket Dock items are inspect-only buttons (send exclusively via wall Hatch!) */
+.esc-dock-slot.is-inspectable {
+  width: 100%;
+  cursor: pointer;
+  border: 1.5px solid #6b4e2b;
+  transition: border-color 140ms ease, transform 120ms ease;
+}
+
+.esc-dock-slot.is-inspectable:hover {
+  border-color: #f3c868;
+  transform: translateY(-1px);
+}
+
+/* Chapter 1: Bean Balance Gram Scale */
+.esc-scale-readout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 14px;
+  border-radius: 12px;
+  background: #140f0b;
+  border: 1.5px solid #b58c42;
+}
+
+.esc-scale-readout strong {
+  font-family: var(--font-display);
+  font-size: 30px;
+  color: #fae09e;
+}
+
+.esc-scale-btns {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+/* Chapter 2: Three Synchronized Pocket Watches */
+.esc-watch-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.esc-watch-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 8px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #271d15 0%, #17110c 100%);
+  border: 1.5px solid #b58c42;
+  color: #f7e7c4;
+  cursor: pointer;
+  transition: transform 120ms ease, border-color 140ms ease;
+}
+
+.esc-watch-btn:hover {
+  border-color: #f7d688;
+  transform: translateY(-2px);
+}
+
+.esc-watch-face {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff8e6 0%, #dfc99a 100%);
+  border: 3px solid #c99232;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.25);
+}
+
+.esc-watch-hand {
+  position: absolute;
+  left: 50%;
+  top: 9px;
+  width: 3px;
+  height: 17px;
+  margin-left: -1.5px;
+  border-radius: 999px;
+  background: #2b1a0c;
+  transform-origin: center bottom;
+  transition: transform 160ms ease;
+}
+
+/* Chapter 3: 4 CCTV Security Monitors */
+.esc-cctv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.esc-cctv-screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 10px;
+  border-radius: 10px;
+  background: radial-gradient(circle at 50% 40%, #152b23 0%, #091410 100%);
+  border: 2px solid #417d63;
+  color: #b8f5d6;
+  cursor: pointer;
+  box-shadow: inset 0 0 18px rgba(40, 180, 110, 0.16);
+  transition: border-color 140ms ease, transform 120ms ease;
+}
+
+.esc-cctv-screen:hover {
+  border-color: #7ee3b2;
+  transform: translateY(-1px);
+}
+
+.esc-cctv-rec {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  font-size: 9px;
+  font-weight: 800;
+  color: #f25f68;
+  letter-spacing: 0.06em;
+}
+
+.esc-cctv-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #82cca8;
+}
+
+.esc-cctv-ch {
+  font-family: monospace;
+  font-size: 22px;
+  color: #d9ffec;
+}
+
+@media (max-width: 640px) {
+  .esc-scale-btns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .esc-watch-row {
+    grid-template-columns: 1fr;
+  }
+}
