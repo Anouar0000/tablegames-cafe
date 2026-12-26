@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { GAMES_CATALOG } from '../data/englishPacks';
 import { BLUFF_CARDS, GUESS_WHO_BOARDS } from '../data/morePacks';
-import { ExplodingCatCardArt, LiarsCardArt, MysteryCupArt } from './TabletopArt';
+import { BluffCardArt, ExplodingCatCardArt, LiarsCardArt, MysteryCupArt } from './TabletopArt';
+import { PlayerAvatar } from './PlayerAvatar';
 import { EC_CARD_META } from '../games/ExplodingCatsGame';
 import { getEscapeMap } from '../data/escapeMaps';
+import { playBomb, playCardFlip, playDefuse, playNope, playVictory } from '../lib/soundFx';
 
 function normalizeList(val) {
   if (!val) return [];
@@ -12,10 +14,10 @@ function normalizeList(val) {
 }
 
 const CARD_SYMBOLS = {
-  KING: { label: 'King', symbol: '♔' },
-  QUEEN: { label: 'Queen', symbol: '♕' },
-  ACE: { label: 'Ace', symbol: '⚜' },
-  JOKER: { label: 'Wild Joker', symbol: '★' },
+  KING: { label: 'King', plural: 'Kings', symbol: '♔', badge: 'K' },
+  QUEEN: { label: 'Queen', plural: 'Queens', symbol: '♕', badge: 'Q' },
+  ACE: { label: 'Ace', plural: 'Aces', symbol: '⚜', badge: 'A' },
+  JOKER: { label: 'Wild Joker', plural: 'Jokers', symbol: '★', badge: 'WILD' },
 };
 
 function bluffInfo(value) {
@@ -112,13 +114,1407 @@ function SpectatorScaleBar({ secretRating, finalGuess, personalRating, leftWord,
   );
 }
 
-export function SpectatorStage({ room }) {
+const NOPE_WINDOW_MS = 5500;
+
+function ExplodingCatsSpectator({ room, game, playerOrder, players, nameOf }) {
+  const [peekHands, setPeekHands] = useState(false);
+  const [nopeMsLeft, setNopeMsLeft] = useState(NOPE_WINDOW_MS);
+
+  const deck = normalizeList(game.deck);
+  const discardPile = normalizeList(game.discardPile);
+  const elimList = normalizeList(game.eliminated);
+  const log = normalizeList(game.log);
+  const aliveCount = playerOrder.filter((pid) => !elimList.includes(pid)).length;
+  const bombs = deck.filter((c) => c === 'BOMB').length;
+  const risk = deck.length > 0 ? Math.round((bombs / deck.length) * 100) : 0;
+  const pa = game.phase === 'nope_window' ? game.pendingAction : null;
+  const isCancelled = Boolean(pa && (pa.nopeCount || 0) % 2 === 1);
+  const recentDiscards = discardPile.slice(-5).reverse();
+  const top3Deck = deck.slice(0, 3);
+  const dirLabel = (game.direction || 1) >= 0 ? '↻ Clockwise' : '↺ Counter-Clockwise';
+
+  // Live ticking countdown for the Nope! reaction window
+  useEffect(() => {
+    if (game.phase !== 'nope_window' || !pa?.expiresAt) {
+      setNopeMsLeft(NOPE_WINDOW_MS);
+      return undefined;
+    }
+    const tick = () => setNopeMsLeft(Math.max(0, pa.expiresAt - Date.now()));
+    tick();
+    const id = setInterval(tick, 100);
+    return () => clearInterval(id);
+  }, [game.phase, pa?.id, pa?.nopeCount, pa?.expiresAt]);
+
+  // Live sound cues for spectators so the match feels alive!
+  const prevDiscardLenRef = useRef(discardPile.length);
+  const prevElimLenRef = useRef(elimList.length);
+  const prevPhaseRef = useRef(game.phase);
+  const prevNopeRef = useRef(pa?.nopeCount || 0);
+
+  useEffect(() => {
+    if (discardPile.length > prevDiscardLenRef.current) {
+      playCardFlip();
+    }
+    prevDiscardLenRef.current = discardPile.length;
+  }, [discardPile.length]);
+
+  useEffect(() => {
+    if (elimList.length > prevElimLenRef.current) playBomb();
+    prevElimLenRef.current = elimList.length;
+  }, [elimList.length]);
+
+  useEffect(() => {
+    if (game.phase === 'defuse' && prevPhaseRef.current !== 'defuse') playDefuse();
+    else if (game.phase === 'finished' && prevPhaseRef.current !== 'finished') playVictory();
+    prevPhaseRef.current = game.phase;
+  }, [game.phase]);
+
+  useEffect(() => {
+    const curNope = pa?.nopeCount || 0;
+    if (curNope > prevNopeRef.current) playNope();
+    prevNopeRef.current = curNope;
+  }, [pa?.nopeCount]);
+
+  const nopePct = Math.max(0, Math.min(100, Math.round((nopeMsLeft / NOPE_WINDOW_MS) * 100)));
+  const activeActorUid =
+    game.phase === 'nope_window'
+      ? pa?.by
+      : game.phase === 'defuse'
+      ? game.pendingDefuse?.uid
+      : game.phase === 'favor'
+      ? game.pendingFavor?.targetUid
+      : game.turnUid;
+
+  const sortHand = (cards) =>
+    [...cards].sort(
+      (a, b) => (EC_CARD_META[a]?.sortRank ?? 99) - (EC_CARD_META[b]?.sortRank ?? 99)
+    );
+
+  return (
+    <div className="stack-md ec-spec-wrap">
+      {/* Broadcast Control Strip */}
+      <div className="ec-spec-toolbar">
+        <div className="ec-spec-pills">
+          <span className="pill pill-soft">{dirLabel}</span>
+          <span className="pill pill-soft">
+            {aliveCount} / {playerOrder.length} Alive
+          </span>
+          <span className={`pill ${risk >= 25 ? 'pill-danger' : 'pill-warm'}`}>
+            💣 {bombs} Bomb{bombs === 1 ? '' : 's'} · {risk}% risk
+          </span>
+        </div>
+        <button
+          type="button"
+          className={`btn btn-sm ${peekHands ? 'btn-primary' : 'btn-secondary'}`}
+          onClick={() => setPeekHands((v) => !v)}
+          title="Toggle broadcaster view to inspect every player's hand & top 3 deck cards"
+        >
+          {peekHands ? '🔒 Hide Hands' : '👁 Peek Hands'}
+        </button>
+      </div>
+
+      {/* LIVE ACTION SPOTLIGHT — What Players Are Doing Right Now */}
+      {game.phase === 'nope_window' && pa && (
+        <div className={`ec-spec-spotlight is-nope ${isCancelled ? 'is-cancelled' : ''}`}>
+          <div className="ec-spec-spot-card">
+            <ExplodingCatCardArt type={pa.cardType} />
+            {pa.isPair && <span className="ec-spec-pair-badge">2× PAIR</span>}
+          </div>
+          <div className="ec-spec-spot-body">
+            <div className="ec-spec-spot-badges">
+              <span className={`pill ${isCancelled ? 'pill-danger' : 'pill-warm'}`}>
+                {pa.nopeCount === 0
+                  ? '⏳ NOPE! WINDOW OPEN'
+                  : isCancelled
+                  ? `🚫 NOPED ×${pa.nopeCount}!`
+                  : `✅ YUP! (Noped ×${pa.nopeCount})`}
+              </span>
+              <span className="muted-tiny">{(nopeMsLeft / 1000).toFixed(1)}s</span>
+            </div>
+            <div className="display-title ec-spec-spot-title">
+              {nameOf(pa.by)} played {pa.isPair ? '2× ' : ''}
+              {EC_CARD_META[pa.cardType]?.name || pa.cardType}
+              {pa.targetUid ? ` → ${nameOf(pa.targetUid)}` : ''}
+            </div>
+            <p className="muted-tiny">
+              {pa.lastNoperUid
+                ? `${nameOf(pa.lastNoperUid)} slammed a Nope! ${
+                    isCancelled ? 'Action will be cancelled unless someone Yups!' : 'Action is back ON!'
+                  }`
+                : 'Other players have seconds left to slam a Nope! card…'}
+            </p>
+            <div className="ec-nope-timer-track">
+              <div className="ec-nope-timer-fill" style={{ width: `${nopePct}%` }} />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {game.phase === 'defuse' && game.pendingDefuse && (
+        <div className="ec-spec-spotlight is-defuse">
+          <div className="ec-spec-dual-cards">
+            <div className="ec-spec-spot-card">
+              <ExplodingCatCardArt type="BOMB" />
+            </div>
+            <div className="ec-spec-spot-card">
+              <ExplodingCatCardArt type="DEFUSE" />
+            </div>
+          </div>
+          <div className="ec-spec-spot-body">
+            <span className="pill pill-success">🧶 EXPLODING CAT DEFUSED!</span>
+            <div className="display-title ec-spec-spot-title">
+              {nameOf(game.pendingDefuse.uid)} survived a Bomb!
+            </div>
+            <p className="muted-tiny">
+              Secretly choosing where to slip the Exploding Cat back inside the draw deck…
+            </p>
+          </div>
+        </div>
+      )}
+
+      {game.phase === 'favor' && game.pendingFavor && (
+        <div className="ec-spec-spotlight is-favor">
+          <div className="ec-spec-spot-card">
+            <ExplodingCatCardArt type="FAVOR" />
+          </div>
+          <div className="ec-spec-spot-body">
+            <span className="pill pill-warm">🎁 FAVOR IN PROGRESS</span>
+            <div className="display-title ec-spec-spot-title">
+              {nameOf(game.pendingFavor.requesterUid)} demanded a card from{' '}
+              {nameOf(game.pendingFavor.targetUid)}
+            </div>
+            <p className="muted-tiny">
+              Waiting for <strong>{nameOf(game.pendingFavor.targetUid)}</strong> to hand over 1
+              card…
+            </p>
+          </div>
+        </div>
+      )}
+
+      {game.phase === 'playing' && game.turnUid && (
+        <div className="ec-spec-live-turn">
+          <div className="ec-spec-turn-left">
+            <PlayerAvatar
+              name={nameOf(game.turnUid)}
+              avatar={players[game.turnUid]?.avatar || ''}
+              className={`seat-tone-${Math.max(0, playerOrder.indexOf(game.turnUid)) % 8}`}
+              iconSize={19}
+            />
+            <div>
+              <div className="ec-spec-turn-title">
+                <strong>{nameOf(game.turnUid)}’s Turn</strong>
+                {(game.turnsRemaining || 1) > 1 && (
+                  <span className="pill pill-danger">⚡ {game.turnsRemaining}× Attack Turns</span>
+                )}
+              </div>
+              <div className="muted-tiny">
+                {room.activity?.[game.turnUid]?.text || 'Deciding whether to play a card or draw…'}
+              </div>
+            </div>
+          </div>
+          {game.peekInfo?.viewerUid && (
+            <span className="pill pill-warm">
+              🔮 {nameOf(game.peekInfo.viewerUid)} peeked at top 3!
+            </span>
+          )}
+        </div>
+      )}
+
+      {game.phase === 'finished' && (
+        <div className="summary-box">
+          <span className="pill pill-warm">👑 Last Cat Standing!</span>
+          <h3 className="display-title summary-score">{nameOf(game.winnerId)} Wins!</h3>
+        </div>
+      )}
+
+      {/* VISUAL TABLETOP FELT MAT: Draw Deck + Recent Plays Tarot Trail */}
+      <div className="ec-table-center ec-spec-felt">
+        <div className="ec-deck-box">
+          <div className="pile-deck-stack" aria-hidden="true">
+            <span className="pile-stack-layer is-back" />
+            <span className="pile-stack-layer is-mid" />
+            <ExplodingCatCardArt type="BACK" />
+            <span className="pile-count-badge">{deck.length}</span>
+          </div>
+          <div className="ec-deck-info">
+            <div className="display-title pile-title">Draw Deck ({deck.length})</div>
+            <p className="muted-tiny">
+              {bombs} Exploding Cat{bombs === 1 ? '' : 's'} · <strong>{risk}%</strong> next-draw
+              danger
+            </p>
+            <div className="ec-spec-risk-bar" aria-hidden="true">
+              <div
+                className={`ec-spec-risk-fill ${risk >= 30 ? 'is-high' : risk >= 15 ? 'is-med' : ''}`}
+                style={{ width: `${Math.min(100, Math.max(4, risk))}%` }}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="ec-discard-box ec-spec-recent-box">
+          <span className="muted-tiny">Recent Cards Played</span>
+          {recentDiscards.length > 0 ? (
+            <div className="ec-spec-discard-trail">
+              {recentDiscards.map((cardType, idx) => {
+                const meta = EC_CARD_META[cardType];
+                return (
+                  <div
+                    key={`${cardType}-${idx}`}
+                    className={`ec-spec-mini-card is-kind-${meta?.kind || 'action'} ${
+                      idx === 0 ? 'is-latest' : ''
+                    }`}
+                    title={meta?.name || cardType}
+                  >
+                    <div className="ec-spec-mini-bar">{meta?.tag || ''}</div>
+                    <ExplodingCatCardArt type={cardType} />
+                    <span className="ec-spec-mini-name">{meta?.name || cardType}</span>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <span className="muted-tiny">No cards played yet</span>
+          )}
+        </div>
+      </div>
+
+      {/* BROADCASTER TOP-3 DECK PREVIEW (only when Peek Hands is toggled ON) */}
+      {peekHands && top3Deck.length > 0 && (
+        <div className="ec-spec-peek-deck">
+          <div className="ec-spec-peek-head">
+            <span>🔮 Broadcaster Deck Vision — Next {top3Deck.length} Cards on Top</span>
+            <span className="muted-tiny">Top → Down</span>
+          </div>
+          <div className="ec-spec-peek-row">
+            {top3Deck.map((cardType, i) => {
+              const meta = EC_CARD_META[cardType];
+              return (
+                <div
+                  key={`${cardType}-${i}`}
+                  className={`ec-spec-mini-card is-kind-${meta?.kind || 'action'} ${
+                    cardType === 'BOMB' ? 'is-bomb-alert' : ''
+                  }`}
+                >
+                  <div className="ec-spec-mini-bar">#{i + 1} · {meta?.tag || ''}</div>
+                  <ExplodingCatCardArt type={cardType} />
+                  <span className="ec-spec-mini-name">{meta?.name || cardType}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* LIVE PLAYER SEATS WITH VISUAL CARD FANS / OPTIONAL OPEN HANDS */}
+      <div className={`ec-spec-seats ${peekHands ? 'is-open-hands' : ''}`}>
+        {playerOrder.map((pid, idx) => {
+          const isOut = elimList.includes(pid);
+          const isTurn = game.phase !== 'finished' && activeActorUid === pid && !isOut;
+          const hand = normalizeList(game.hands?.[pid]);
+          const sortedHand = peekHands ? sortHand(hand) : [];
+          const actText = room.activity?.[pid]?.text || '';
+          const fanCount = Math.min(hand.length, 9);
+
+          return (
+            <div
+              key={pid}
+              className={`ec-seat-card ec-spec-seat ${isOut ? 'is-eliminated' : ''} ${
+                isTurn ? 'is-active-turn' : ''
+              }`}
+            >
+              <div className="ec-spec-seat-head">
+                <div className="ec-spec-seat-who">
+                  <PlayerAvatar
+                    name={nameOf(pid)}
+                    avatar={players[pid]?.avatar || ''}
+                    className={`seat-tone-${idx % 8}`}
+                    iconSize={17}
+                  />
+                  <div className="ec-spec-seat-meta">
+                    <strong>{nameOf(pid)}</strong>
+                    <span className="muted-tiny">
+                      {isOut
+                        ? 'Exploded 💥'
+                        : actText || `${hand.length} card${hand.length === 1 ? '' : 's'} in hand`}
+                    </span>
+                  </div>
+                </div>
+                {isOut ? (
+                  <span className="pill pill-danger">💥 Out</span>
+                ) : isTurn ? (
+                  <span className="pill pill-warm">
+                    {game.phase === 'defuse'
+                      ? '🧶 Defusing'
+                      : game.phase === 'favor'
+                      ? '🎁 Choosing'
+                      : (game.turnsRemaining || 1) > 1
+                      ? `⚡ ${game.turnsRemaining}× Turn`
+                      : 'Active'}
+                  </span>
+                ) : (
+                  <span className="pill pill-soft">{hand.length}</span>
+                )}
+              </div>
+
+              {!isOut &&
+                (peekHands ? (
+                  <div className="ec-spec-open-hand">
+                    {sortedHand.length === 0 ? (
+                      <span className="muted-tiny">No cards in hand</span>
+                    ) : (
+                      sortedHand.map((cardType, cIdx) => {
+                        const meta = EC_CARD_META[cardType];
+                        return (
+                          <div
+                            key={`${cardType}-${cIdx}`}
+                            className={`ec-spec-mini-card is-compact is-kind-${meta?.kind || 'action'}`}
+                            title={`${meta?.name}: ${meta?.short || ''}`}
+                          >
+                            <div className="ec-spec-mini-bar">{meta?.tag || ''}</div>
+                            <ExplodingCatCardArt type={cardType} />
+                            <span className="ec-spec-mini-name">{meta?.name || cardType}</span>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                ) : (
+                  <div className="ec-spec-card-fan" aria-label={`${hand.length} face-down cards`}>
+                    {Array.from({ length: fanCount }).map((_, cIdx) => (
+                      <img
+                        key={cIdx}
+                        src="/cards/ec/back.jpg"
+                        alt=""
+                        className="ec-spec-fan-back"
+                        draggable={false}
+                      />
+                    ))}
+                    {hand.length > fanCount && (
+                      <span className="ec-spec-fan-more">+{hand.length - fanCount}</span>
+                    )}
+                  </div>
+                ))}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Compact Recent Activity Recap */}
+      {log.length > 0 && (
+        <div className="trail-box">
+          <div className="trail-heading">Recent Table Feed</div>
+          <div className="compact-log">
+            {log.slice(-6).map((line, i) => (
+              <div key={i} className="muted-tiny">
+                • {line}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LiarsCafeSpectator({ room, game, playerOrder, players, nameOf }) {
+  const [peekHands, setPeekHands] = useState(false);
+
+  const elimList = normalizeList(game.eliminated);
+  const log = normalizeList(game.log);
+  const aliveCount = playerOrder.filter((pid) => !elimList.includes(pid)).length;
+  const tableMeta = CARD_SYMBOLS[game.tableCard] || CARD_SYMBOLS.KING;
+  const lastPlay = game.lastPlay || null;
+  const lastPlayedCards = normalizeList(lastPlay?.cards);
+  const lastPlayWasLie =
+    lastPlayedCards.length > 0 &&
+    !lastPlayedCards.every((c) => c === game.tableCard || c === 'JOKER');
+
+  // Live sound cues for spectators
+  const prevPileRef = useRef(game.pileCount || 0);
+  const prevPhaseRef = useRef(game.phase);
+
+  useEffect(() => {
+    if ((game.pileCount || 0) > prevPileRef.current) {
+      playCardFlip();
+    }
+    prevPileRef.current = game.pileCount || 0;
+  }, [game.pileCount]);
+
+  useEffect(() => {
+    if (game.phase !== prevPhaseRef.current) {
+      if (game.phase === 'drink') playNope();
+      else if (game.phase === 'survived') playDefuse();
+      else if (game.phase === 'eliminated_continue') playBomb();
+      else if (game.phase === 'finished') {
+        playBomb();
+        setTimeout(() => playVictory(), 320);
+      }
+      prevPhaseRef.current = game.phase;
+    }
+  }, [game.phase]);
+
+  const activeActorUid =
+    game.phase === 'drink'
+      ? game.callOutcome?.penalizedUid
+      : game.phase === 'playing'
+      ? game.turnUid
+      : null;
+
+  return (
+    <div className="stack-md lc-spec-wrap">
+      {/* Broadcast Control Strip */}
+      <div className="ec-spec-toolbar">
+        <div className="ec-spec-pills">
+          <span className="pill pill-warm">
+            {tableMeta.symbol} {tableMeta.label}’s Table
+          </span>
+          <span className="pill pill-soft">
+            Round {game.round} · {aliveCount} / {playerOrder.length} Alive
+          </span>
+          <span className="pill pill-soft">{game.pileCount || 0} in pile</span>
+        </div>
+        <button
+          type="button"
+          className={`btn btn-sm ${peekHands ? 'btn-primary' : 'btn-secondary'}`}
+          onClick={() => setPeekHands((v) => !v)}
+          title="Toggle broadcaster view to see every player's hand & whether the last play is a bluff"
+        >
+          {peekHands ? '🔒 Hide Hands' : '👁 Peek Hands & Bluffs'}
+        </button>
+      </div>
+
+      {/* LIVE TURN / DRINK SPOTLIGHT */}
+      {game.phase === 'playing' && game.turnUid && (
+        <div className="ec-spec-live-turn">
+          <div className="ec-spec-turn-left">
+            <PlayerAvatar
+              name={nameOf(game.turnUid)}
+              avatar={players[game.turnUid]?.avatar || ''}
+              className={`seat-tone-${Math.max(0, playerOrder.indexOf(game.turnUid)) % 8}`}
+              iconSize={19}
+            />
+            <div>
+              <div className="ec-spec-turn-title">
+                <strong>{nameOf(game.turnUid)}’s Turn</strong>
+                {lastPlay && lastPlay.by !== game.turnUid && (
+                  <span className="pill pill-soft">Can play or call LIAR!</span>
+                )}
+              </div>
+              <div className="muted-tiny">
+                {room.activity?.[game.turnUid]?.text || 'Eyeing the table…'}
+              </div>
+            </div>
+          </div>
+          {peekHands && lastPlay && (
+            <span className={`pill ${lastPlayWasLie ? 'pill-danger' : 'pill-success'}`}>
+              {lastPlayWasLie ? '🎭 Last Play: BLUFFING!' : '✓ Last Play: Honest'}
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* CENTER FELT MAT: Table Pile + Live Last Play Cards */}
+      {game.phase === 'playing' && (
+        <div className="tavern-pile-card lc-spec-felt">
+          <div className="pile-deck-stack" aria-hidden="true">
+            {game.pileCount > 0 ? (
+              <>
+                <span className="pile-stack-layer is-back" />
+                <span className="pile-stack-layer is-mid" />
+                <LiarsCardArt cardKey="BACK" />
+                <span className="pile-count-badge">{game.pileCount}</span>
+              </>
+            ) : (
+              <div className="pile-table-emblem">{tableMeta.symbol}</div>
+            )}
+          </div>
+
+          <div className="pile-table-info">
+            <div className="display-title pile-title">{tableMeta.label}’s Table</div>
+            <p className="muted-text">
+              {lastPlay ? (
+                <>
+                  <strong>{nameOf(lastPlay.by)}</strong> claimed{' '}
+                  <strong>
+                    “{lastPlay.count}{' '}
+                    {lastPlay.count === 1 ? tableMeta.label : tableMeta.plural}!”
+                  </strong>{' '}
+                  ({game.pileCount} total in pile)
+                </>
+              ) : (
+                <>
+                  No cards played yet — <strong>{nameOf(game.turnUid)}</strong> opens the round!
+                </>
+              )}
+            </p>
+
+            {lastPlay && (
+              <div className="lc-spec-lastplay-strip">
+                {peekHands
+                  ? lastPlayedCards.map((c, i) => {
+                      const meta = CARD_SYMBOLS[c] || CARD_SYMBOLS.KING;
+                      const isValid = c === game.tableCard || c === 'JOKER';
+                      return (
+                        <div
+                          key={`${c}-${i}`}
+                          className={`lc-spec-mini-card ${
+                            c === 'JOKER'
+                              ? 'is-joker'
+                              : isValid
+                              ? 'is-truth'
+                              : 'is-bluff'
+                          }`}
+                        >
+                          <div className="lc-spec-mini-top">
+                            <span>{meta.badge}</span>
+                            <span>{c === 'JOKER' ? 'WILD' : isValid ? '✓' : 'LIE'}</span>
+                          </div>
+                          <LiarsCardArt cardKey={c} />
+                          <span className="lc-spec-mini-label">{meta.label}</span>
+                        </div>
+                      );
+                    })
+                  : Array.from({ length: lastPlay.count || 1 }).map((_, i) => (
+                      <div key={i} className="lc-spec-back-card" aria-hidden="true">
+                        <LiarsCardArt cardKey="BACK" />
+                      </div>
+                    ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* CALL LIAR FLIP REVEAL + MYSTERY CUP ROULETTE DRAMA */}
+      {(game.phase === 'drink' ||
+        game.phase === 'survived' ||
+        game.phase === 'eliminated_continue' ||
+        game.phase === 'finished') &&
+        game.callOutcome && (
+          <div className="reveal-panel lc-spec-reveal">
+            <div className="clue-spotlight">
+              <span
+                className={`pill ${game.callOutcome.wasLying ? 'pill-danger' : 'pill-success'}`}
+              >
+                {game.callOutcome.wasLying ? '🎭 CAUGHT BLUFFING!' : '✓ ALL HONEST CARDS!'}
+              </span>
+              <h3 className="display-title reveal-word">
+                {nameOf(game.callOutcome.callerUid)} called LIAR on{' '}
+                {nameOf(game.callOutcome.accusedUid)}!
+              </h3>
+            </div>
+
+            <div className="flipped-cards-row">
+              {normalizeList(game.callOutcome.cards).map((c, idx) => {
+                const meta = CARD_SYMBOLS[c] || CARD_SYMBOLS.KING;
+                const valid = c === game.tableCard || c === 'JOKER';
+                return (
+                  <div
+                    key={`${c}-${idx}`}
+                    style={{ animationDelay: `${idx * 110}ms` }}
+                    className={`liar-card is-flipped ${valid ? 'is-valid-flip' : 'is-lie-flip'}`}
+                  >
+                    <span className="liar-card-corner">{meta.badge}</span>
+                    <LiarsCardArt cardKey={c} />
+                    <span className="liar-card-name">{meta.label}</span>
+                    <span className={`pill ${valid ? 'pill-success' : 'pill-danger'}`}>
+                      {valid ? 'Truth ✓' : 'LIE! ✕'}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            {game.phase === 'drink' && (
+              <div className="ec-spec-spotlight is-favor">
+                <MysteryCupArt state="full" size={48} />
+                <div className="ec-spec-spot-body">
+                  <span className="pill pill-danger">☕ MYSTERY CUP ROULETTE</span>
+                  <div className="display-title ec-spec-spot-title">
+                    {nameOf(game.callOutcome.penalizedUid)} must sip Cup #
+                    {(game.goblets?.[game.callOutcome.penalizedUid]?.taken || 0) + 1}!
+                  </div>
+                  <p className="muted-tiny">
+                    Holding breath…{' '}
+                    <strong>
+                      1 in {Math.max(1, 6 - (game.goblets?.[game.callOutcome.penalizedUid]?.taken || 0))}
+                    </strong>{' '}
+                    chance it’s the cursed espresso!
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {game.phase === 'survived' && game.drinkOutcome && (
+              <div className="drink-prompt-box">
+                <span className="pill pill-success">🍯 Safe Honey Tea — Survived!</span>
+                <p className="muted-text">
+                  <strong>{nameOf(game.drinkOutcome.drinkerUid)}</strong> survived Cup #
+                  {game.drinkOutcome.drinksTaken} of 6!
+                </p>
+              </div>
+            )}
+
+            {game.phase === 'eliminated_continue' && game.drinkOutcome && (
+              <div className="drink-prompt-box">
+                <span className="pill pill-danger">☠️ Cursed Espresso!</span>
+                <p className="muted-text">
+                  <strong>{nameOf(game.drinkOutcome.drinkerUid)}</strong> is out!{' '}
+                  <strong>{aliveCount} players</strong> remain standing.
+                </p>
+              </div>
+            )}
+
+            {game.phase === 'finished' && (
+              <div className="summary-box">
+                <span className="pill pill-warm">👑 Last Survivor!</span>
+                <h3 className="display-title summary-score">
+                  {nameOf(game.winnerId)} Wins the Café!
+                </h3>
+              </div>
+            )}
+          </div>
+        )}
+
+      {/* LIVE PLAYER SEATS: 6-CUP RACKS + CARD FANS / BROADCASTER HANDS */}
+      <div className={`ec-spec-seats ${peekHands ? 'is-open-hands' : ''}`}>
+        {playerOrder.map((pid, idx) => {
+          const isOut = elimList.includes(pid);
+          const gob = game.goblets?.[pid] || { taken: 0 };
+          const remaining = Math.max(1, 6 - gob.taken);
+          const hand = normalizeList(game.hands?.[pid]);
+          const isActive = activeActorUid === pid && !isOut;
+          const actText = room.activity?.[pid]?.text || '';
+
+          return (
+            <div
+              key={pid}
+              className={`goblet-seat ec-spec-seat ${isOut ? 'is-eliminated' : ''} ${
+                isActive ? 'is-active-turn' : ''
+              }`}
+            >
+              <div className="ec-spec-seat-head">
+                <div className="ec-spec-seat-who">
+                  <PlayerAvatar
+                    name={nameOf(pid)}
+                    avatar={players[pid]?.avatar || ''}
+                    className={`seat-tone-${idx % 8}`}
+                    iconSize={17}
+                  />
+                  <div className="ec-spec-seat-meta">
+                    <strong>{nameOf(pid)}</strong>
+                    <span className="muted-tiny">
+                      {isOut
+                        ? 'Cursed espresso ☠'
+                        : actText || `${hand.length} card${hand.length === 1 ? '' : 's'} · 1 in ${remaining}`}
+                    </span>
+                  </div>
+                </div>
+                {isOut ? (
+                  <span className="pill pill-danger">☠ Out</span>
+                ) : game.phase === 'drink' && game.callOutcome?.penalizedUid === pid ? (
+                  <span className="pill pill-danger">☕ Sipping!</span>
+                ) : isActive ? (
+                  <span className="pill pill-warm">Active</span>
+                ) : (
+                  <span className="pill pill-soft">1 in {remaining}</span>
+                )}
+              </div>
+
+              <div className="goblet-rack" aria-label={`${nameOf(pid)} mystery cups`}>
+                {[0, 1, 2, 3, 4, 5].map((i) => {
+                  const isSipped = i < gob.taken;
+                  const isCursed = isOut && i === gob.taken - 1;
+                  const cupState = isCursed ? 'cursed' : isSipped ? 'safe' : 'full';
+                  return (
+                    <span
+                      key={i}
+                      className={`goblet-slot ${
+                        isCursed ? 'is-poison' : isSipped ? 'is-safe-drunk' : 'is-full'
+                      }`}
+                    >
+                      <MysteryCupArt state={cupState} size={23} />
+                    </span>
+                  );
+                })}
+              </div>
+
+              {!isOut &&
+                (hand.length === 0 ? (
+                  <span className="muted-tiny">Hand empty (all cards played)</span>
+                ) : peekHands ? (
+                  <div className="ec-spec-open-hand">
+                    {hand.map((c, cIdx) => {
+                      const meta = CARD_SYMBOLS[c] || CARD_SYMBOLS.KING;
+                      const isTruth = c === game.tableCard || c === 'JOKER';
+                      return (
+                        <div
+                          key={`${c}-${cIdx}`}
+                          className={`lc-spec-mini-card ${
+                            c === 'JOKER' ? 'is-joker' : isTruth ? 'is-truth' : 'is-bluff'
+                          }`}
+                        >
+                          <div className="lc-spec-mini-top">
+                            <span>{meta.badge}</span>
+                            <span>{c === 'JOKER' ? 'WILD' : isTruth ? '✓' : 'BLUFF'}</span>
+                          </div>
+                          <LiarsCardArt cardKey={c} />
+                          <span className="lc-spec-mini-label">{meta.label}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="ec-spec-card-fan" aria-label={`${hand.length} face-down cards`}>
+                    {Array.from({ length: Math.min(hand.length, 6) }).map((_, cIdx) => (
+                      <div key={cIdx} className="lc-spec-fan-card" aria-hidden="true">
+                        <LiarsCardArt cardKey="BACK" />
+                      </div>
+                    ))}
+                    <span className="ec-spec-fan-more">
+                      {hand.length} card{hand.length === 1 ? '' : 's'}
+                    </span>
+                  </div>
+                ))}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Compact Recent Activity Recap */}
+      {log.length > 0 && (
+        <div className="trail-box">
+          <div className="trail-heading">Recent Table Feed</div>
+          <div className="compact-log">
+            {log.slice(-6).map((line, i) => (
+              <div key={i} className="muted-tiny">
+                • {line}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function BluffCardsSpectator({ room, game, playerOrder, players, nameOf }) {
+  const [peekHands, setPeekHands] = useState(false);
+
+  const deck = normalizeList(game.deck);
+  const faceUpRemoved = normalizeList(game.faceUpRemoved);
+  const elimList = normalizeList(game.eliminatedInRound);
+  const elimSet = new Set(elimList);
+  const protSet = new Set(normalizeList(game.protectedUids));
+  const log = normalizeList(game.log);
+  const aliveCount = playerOrder.filter((pid) => !elimSet.has(pid)).length;
+  const totalDiscards = playerOrder.reduce(
+    (sum, pid) => sum + normalizeList(game.discards?.[pid]).length,
+    0
+  );
+  const showOpenHands = peekHands || game.phase === 'round_end' || game.phase === 'finished';
+
+  // Live sound cues for spectators
+  const prevDiscardsRef = useRef(totalDiscards);
+  const prevElimRef = useRef(elimList.length);
+  const prevPhaseRef = useRef(game.phase);
+
+  useEffect(() => {
+    if (totalDiscards > prevDiscardsRef.current) playCardFlip();
+    prevDiscardsRef.current = totalDiscards;
+  }, [totalDiscards]);
+
+  useEffect(() => {
+    if (elimList.length > prevElimRef.current) playBomb();
+    prevElimRef.current = elimList.length;
+  }, [elimList.length]);
+
+  useEffect(() => {
+    if (
+      (game.phase === 'round_end' || game.phase === 'finished') &&
+      prevPhaseRef.current !== game.phase
+    ) {
+      playVictory();
+    }
+    prevPhaseRef.current = game.phase;
+  }, [game.phase]);
+
+  const latestEvent = log[log.length - 1] || '';
+
+  return (
+    <div className="stack-md bc-spec-wrap">
+      {/* Broadcast Control Strip */}
+      <div className="ec-spec-toolbar">
+        <div className="ec-spec-pills">
+          <span className="pill pill-warm">Round {game.round} · First to 3 ★</span>
+          <span className="pill pill-soft">
+            {aliveCount} / {playerOrder.length} Alive
+          </span>
+          <span className="pill pill-soft">
+            {deck.length} left in deck
+          </span>
+        </div>
+        <button
+          type="button"
+          className={`btn btn-sm ${peekHands ? 'btn-primary' : 'btn-secondary'}`}
+          onClick={() => setPeekHands((v) => !v)}
+          title="Toggle broadcaster view to reveal every player's secret Royal Court card & the burned card"
+        >
+          {peekHands ? '🔒 Hide Hands' : '👁 Peek Hands'}
+        </button>
+      </div>
+
+      {/* LIVE TURN / ROUND RESULT SPOTLIGHT */}
+      {game.phase === 'playing' && game.turnUid && (
+        <div className="ec-spec-live-turn">
+          <div className="ec-spec-turn-left">
+            <PlayerAvatar
+              name={nameOf(game.turnUid)}
+              avatar={players[game.turnUid]?.avatar || ''}
+              className={`seat-tone-${Math.max(0, playerOrder.indexOf(game.turnUid)) % 8}`}
+              iconSize={19}
+            />
+            <div>
+              <div className="ec-spec-turn-title">
+                <strong>{nameOf(game.turnUid)}’s Turn</strong>
+                <span className="pill pill-soft">Holding 2 cards — playing 1</span>
+              </div>
+              <div className="muted-tiny">
+                {room.activity?.[game.turnUid]?.text || 'Choosing a Royal Court card to play…'}
+              </div>
+            </div>
+          </div>
+          {game.peekInfo?.viewerUid && (
+            <span className="pill pill-warm">
+              🔎 {nameOf(game.peekInfo.viewerUid)} spied on {game.peekInfo.targetName}!
+            </span>
+          )}
+        </div>
+      )}
+
+      {(game.phase === 'round_end' || game.phase === 'finished') && (
+        <div className="summary-box">
+          <span className="pill pill-warm">
+            {game.phase === 'finished'
+              ? `👑 ${nameOf(game.matchWinnerId)} Wins the Royal Court!`
+              : game.roundWinnerId === 'tie'
+              ? '🤝 Round Tied!'
+              : `★ ${nameOf(game.roundWinnerId)} Wins Round ${game.round}!`}
+          </span>
+          {game.roundReason && <p className="muted-text">{game.roundReason}</p>}
+        </div>
+      )}
+
+      {/* ROYAL COURT FELT TABLE: Deck + Burned Card + Set-Aside Cards */}
+      <div className="ec-table-center bc-spec-felt">
+        <div className="ec-deck-box">
+          <div className="pile-deck-stack" aria-hidden="true">
+            {deck.length > 0 ? (
+              <>
+                <span className="pile-stack-layer is-back" />
+                <LiarsCardArt cardKey="BACK" />
+                <span className="pile-count-badge">{deck.length}</span>
+              </>
+            ) : (
+              <div className="pile-table-emblem">0</div>
+            )}
+          </div>
+          <div className="ec-deck-info">
+            <div className="display-title pile-title">Court Deck ({deck.length})</div>
+            <p className="muted-tiny">
+              {deck.length === 0
+                ? 'Empty — highest card wins!'
+                : '1 secret card burned face-down'}
+            </p>
+            {latestEvent && <div className="bc-spec-latest-line">“{latestEvent}”</div>}
+          </div>
+        </div>
+
+        {(faceUpRemoved.length > 0 || (showOpenHands && game.burnedHidden)) && (
+          <div className="ec-discard-box bc-spec-aside-box">
+            <span className="muted-tiny">
+              {faceUpRemoved.length > 0 ? 'Set Aside Face-Up' : 'Secret Burned Card'}
+            </span>
+            <div className="bc-spec-mini-row">
+              {faceUpRemoved.map((v, i) => {
+                const info = bluffInfo(v);
+                return (
+                  <div key={`fu-${v}-${i}`} className="bc-spec-mini-card">
+                    <div className="bc-spec-mini-top">
+                      <span>{v}</span>
+                      <span>OUT</span>
+                    </div>
+                    <BluffCardArt value={v} />
+                    <span className="bc-spec-mini-name">{info.name}</span>
+                  </div>
+                );
+              })}
+              {showOpenHands && game.burnedHidden && (
+                <div className="bc-spec-mini-card is-burned" title="Hidden burned card for this round">
+                  <div className="bc-spec-mini-top">
+                    <span>{game.burnedHidden}</span>
+                    <span>BURN</span>
+                  </div>
+                  <BluffCardArt value={game.burnedHidden} />
+                  <span className="bc-spec-mini-name">{bluffInfo(game.burnedHidden).name}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* LIVE PLAYER SEATS: TOKENS, HANDS & VISUAL DISCARD TRAILS */}
+      <div className={`ec-spec-seats ${showOpenHands ? 'is-open-hands' : ''}`}>
+        {playerOrder.map((pid, idx) => {
+          const isOut = elimSet.has(pid);
+          const isShielded = protSet.has(pid);
+          const isTurn = game.phase === 'playing' && game.turnUid === pid;
+          const hand = normalizeList(game.hands?.[pid]);
+          const discards = normalizeList(game.discards?.[pid]);
+          const tokens = game.scores?.[pid] || 0;
+          const actText = room.activity?.[pid]?.text || '';
+
+          return (
+            <div
+              key={pid}
+              className={`bluff-seat ec-spec-seat ${isOut ? 'is-eliminated' : ''} ${
+                isTurn ? 'is-active-turn' : ''
+              }`}
+            >
+              <div className="ec-spec-seat-head">
+                <div className="ec-spec-seat-who">
+                  <PlayerAvatar
+                    name={nameOf(pid)}
+                    avatar={players[pid]?.avatar || ''}
+                    className={`seat-tone-${idx % 8}`}
+                    iconSize={17}
+                  />
+                  <div className="ec-spec-seat-meta">
+                    <strong>{nameOf(pid)}</strong>
+                    <span className="muted-tiny">
+                      {isOut
+                        ? 'Eliminated this round'
+                        : isShielded
+                        ? '🛡 Protected by Shield'
+                        : actText || `${hand.length} card${hand.length === 1 ? '' : 's'} in hand`}
+                    </span>
+                  </div>
+                </div>
+                <div className="sub-actions">
+                  <span className="pill pill-warm" title={`${tokens} of 3 tokens`}>
+                    {'★'.repeat(Math.min(3, tokens))}
+                    {'☆'.repeat(Math.max(0, 3 - tokens))}
+                  </span>
+                  {isOut && <span className="pill pill-danger">Out</span>}
+                  {!isOut && isShielded && <span className="pill pill-success">🛡</span>}
+                  {isTurn && <span className="pill pill-accent">Turn</span>}
+                </div>
+              </div>
+
+              {/* Player Hand (Fanned Backs OR Open Royal Court Cards) */}
+              {!isOut && (
+                <div className="bc-spec-seat-section">
+                  <span className="bc-spec-sublabel">In Hand</span>
+                  {showOpenHands ? (
+                    <div className="bc-spec-mini-row">
+                      {hand.length === 0 ? (
+                        <span className="muted-tiny">Empty</span>
+                      ) : (
+                        hand.map((v, cIdx) => {
+                          const info = bluffInfo(v);
+                          return (
+                            <div
+                              key={`h-${v}-${cIdx}`}
+                              className={`bc-spec-mini-card is-hand ${v === 8 ? 'is-crown' : ''}`}
+                              title={`${info.name} (${v}): ${info.desc || ''}`}
+                            >
+                              <div className="bc-spec-mini-top">
+                                <span>{v}</span>
+                                <span>{v === 8 ? '👑' : 'HAND'}</span>
+                              </div>
+                              <BluffCardArt value={v} />
+                              <span className="bc-spec-mini-name">{info.name}</span>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  ) : (
+                    <div className="ec-spec-card-fan" aria-label={`${hand.length} face-down cards`}>
+                      {Array.from({ length: hand.length }).map((_, cIdx) => (
+                        <div key={cIdx} className="lc-spec-fan-card" aria-hidden="true">
+                          <LiarsCardArt cardKey="BACK" />
+                        </div>
+                      ))}
+                      <span className="ec-spec-fan-more">
+                        {hand.length} card{hand.length === 1 ? '' : 's'}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Visual Played / Discarded Trail */}
+              <div className="bc-spec-seat-section">
+                <span className="bc-spec-sublabel">Played ({discards.length})</span>
+                {discards.length === 0 ? (
+                  <span className="muted-tiny">None yet</span>
+                ) : (
+                  <div className="bc-spec-mini-row">
+                    {discards.map((v, dIdx) => {
+                      const info = bluffInfo(v);
+                      return (
+                        <div
+                          key={`d-${v}-${dIdx}`}
+                          className={`bc-spec-mini-card is-discard ${
+                            dIdx === discards.length - 1 ? 'is-latest' : ''
+                          }`}
+                          title={`${info.name} (${v})`}
+                        >
+                          <div className="bc-spec-mini-top">
+                            <span>{v}</span>
+                            <span>#{dIdx + 1}</span>
+                          </div>
+                          <BluffCardArt value={v} />
+                          <span className="bc-spec-mini-name">{info.name}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Compact Recent Activity Recap */}
+      {log.length > 0 && (
+        <div className="trail-box">
+          <div className="trail-heading">Recent Court Feed</div>
+          <div className="compact-log">
+            {log.slice(-6).map((line, i) => (
+              <div key={i} className="muted-tiny">
+                • {line}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function GuessWhoSpectator({ room, game, playerOrder, players, nameOf }) {
+  const [crossedKeys, setCrossedKeys] = useState([]);
+
+  useEffect(() => {
+    setCrossedKeys([]);
+  }, [game.matchId, game.boardId, game.mode]);
+
+  const isFree = game.mode === 'free';
+  const dealtBoard = normalizeList(game.boardItems);
+  const boardItems = isFree
+    ? []
+    : dealtBoard.length > 0
+    ? dealtBoard
+    : game.boardId === 'all'
+    ? normalizeList(game.mixedItems)
+    : (GUESS_WHO_BOARDS.find((b) => b.id === game.boardId)?.items || GUESS_WHO_BOARDS[0].items).slice(0, 16);
+  const boardTitle = isFree
+    ? 'Free “Who Am I?”'
+    : game.boardId === 'all'
+    ? 'All Themes Mix'
+    : GUESS_WHO_BOARDS.find((b) => b.id === game.boardId)?.title || 'Guess Who';
+  const qaLog = normalizeList(game.qaLog);
+
+  const toggleCross = (key) => {
+    setCrossedKeys((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    );
+  };
+
+  const answerPillClass = (ans) => {
+    const low = String(ans || '').toLowerCase();
+    if (low.startsWith('yes')) return 'pill-success';
+    if (low.startsWith('no')) return 'pill-danger';
+    return 'pill-warm';
+  };
+
+  const pendingQ = game.pendingQuestion;
+  const pendingGuess = game.pendingFinalGuess;
+  const remainingCount = Math.max(0, boardItems.length - crossedKeys.length);
+
+  return (
+    <div className="stack-md gw-spec-wrap">
+      {/* Top Broadcast Strip */}
+      <div className="ec-spec-toolbar">
+        <div className="ec-spec-pills">
+          <span className="pill pill-warm">🔍 {boardTitle}</span>
+          <span className="pill pill-soft">
+            {qaLog.length} {qaLog.length === 1 ? 'exchange' : 'exchanges'}
+          </span>
+          {boardItems.length > 0 && game.phase !== 'finished' && (
+            <span className="pill pill-soft">
+              {remainingCount} / {boardItems.length} left
+            </span>
+          )}
+        </div>
+        {crossedKeys.length > 0 && game.phase !== 'finished' && (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => setCrossedKeys([])}
+          >
+            ↺ Reset Marks
+          </button>
+        )}
+      </div>
+
+      {/* SETUP PHASE: Show who has sealed their secret */}
+      {game.phase === 'setup' && (
+        <div className="ec-spec-seats">
+          {playerOrder.map((pid, idx) => {
+            const isReady = Boolean(game.ready?.[pid]);
+            return (
+              <div key={pid} className={`ec-seat-card ec-spec-seat ${isReady ? 'is-active-turn' : ''}`}>
+                <div className="ec-spec-seat-head">
+                  <div className="ec-spec-seat-who">
+                    <PlayerAvatar
+                      name={nameOf(pid)}
+                      avatar={players[pid]?.avatar || ''}
+                      className={`seat-tone-${idx % 8}`}
+                      iconSize={17}
+                    />
+                    <div className="ec-spec-seat-meta">
+                      <strong>{nameOf(pid)}</strong>
+                      <span className="muted-tiny">
+                        {isReady
+                          ? 'Secret sealed & ready!'
+                          : room.activity?.[pid]?.text || 'Choosing a secret card…'}
+                      </span>
+                    </div>
+                  </div>
+                  <span className={`pill ${isReady ? 'pill-success' : 'pill-soft'}`}>
+                    {isReady ? '✓ Ready' : 'Picking…'}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* LIVE ASKING TURN SPOTLIGHT */}
+      {game.phase === 'asking' && game.turnUid && (
+        <div className="ec-spec-live-turn">
+          <div className="ec-spec-turn-left">
+            <PlayerAvatar
+              name={nameOf(game.turnUid)}
+              avatar={players[game.turnUid]?.avatar || ''}
+              className={`seat-tone-${Math.max(0, playerOrder.indexOf(game.turnUid)) % 8}`}
+              iconSize={19}
+            />
+            <div>
+              <div className="ec-spec-turn-title">
+                <strong>{nameOf(game.turnUid)}’s Turn to Ask</strong>
+              </div>
+              <div className="muted-tiny">
+                {room.activity?.[game.turnUid]?.text || 'Thinking of a Yes/No question…'}
+              </div>
+            </div>
+          </div>
+          <span className="pill pill-warm">Asking…</span>
+        </div>
+      )}
+
+      {/* LIVE QUESTION SPOTLIGHT (ANSWERING PHASE) */}
+      {game.phase === 'answering' && pendingQ && (
+        <div className="ec-spec-spotlight is-favor">
+          <PlayerAvatar
+            name={nameOf(pendingQ.askerUid)}
+            avatar={players[pendingQ.askerUid]?.avatar || ''}
+            className={`seat-tone-${Math.max(0, playerOrder.indexOf(pendingQ.askerUid)) % 8}`}
+            iconSize={22}
+          />
+          <div className="ec-spec-spot-body">
+            <span className="pill pill-warm">❓ {nameOf(pendingQ.askerUid)} asked</span>
+            <div className="display-title ec-spec-spot-title">
+              “{pendingQ.question || pendingQ.text}”
+            </div>
+            <p className="muted-tiny">
+              Waiting for{' '}
+              <strong>
+                {nameOf(playerOrder.find((id) => id !== pendingQ.askerUid) || pendingQ.askerUid)}
+              </strong>{' '}
+              to answer Yes / No…
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* LIVE FINAL GUESS SPOTLIGHT */}
+      {(game.phase === 'checking_guess' || game.phase === 'confirm_guess') && pendingGuess && (
+        <div className="ec-spec-spotlight is-defuse">
+          <PlayerAvatar
+            name={nameOf(pendingGuess.by)}
+            avatar={players[pendingGuess.by]?.avatar || ''}
+            className={`seat-tone-${Math.max(0, playerOrder.indexOf(pendingGuess.by)) % 8}`}
+            iconSize={22}
+          />
+          <div className="ec-spec-spot-body">
+            <span className="pill pill-warm">🎯 FINAL GUESS!</span>
+            <div className="display-title ec-spec-spot-title">
+              {nameOf(pendingGuess.by)} guessed: “{pendingGuess.word}”
+            </div>
+            <p className="muted-tiny">Checking if it matches the secret pick…</p>
+          </div>
+        </div>
+      )}
+
+      {/* FREE MODE PUBLIC CATEGORY HINTS */}
+      {isFree && game.categoryHints && Object.keys(game.categoryHints).length > 0 && game.phase !== 'finished' && (
+        <div className="ec-spec-seats">
+          {playerOrder.map((pid) => {
+            const hint = game.categoryHints?.[pid];
+            if (!hint) return null;
+            return (
+              <div key={pid} className="ec-seat-card">
+                <span className="muted-tiny">{nameOf(pid)}’s Public Hint</span>
+                <strong>{hint}</strong>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* PROPER 4x4 PLAY-ALONG GRID BOARD (Never one word per line!) */}
+      {boardItems.length > 0 && game.phase !== 'finished' && (
+        <div className="stack-sm">
+          <div className="wd-spec-letters-head">
+            <span className="bc-spec-sublabel">Mystery Board (tap cards to cross off along!)</span>
+          </div>
+          <div className="gw-grid">
+            {boardItems.map((item) => {
+              const key = item.id || item.word;
+              const isCrossed = crossedKeys.includes(key);
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => toggleCross(key)}
+                  className={`gw-tile gw-spec-tile ${isCrossed ? 'is-crossed' : ''}`}
+                  title={isCrossed ? 'Tap to unmark' : 'Tap to cross out while watching'}
+                >
+                  <span className="gw-word">{item.word}</span>
+                  {item.themeTag && <span className="gw-spec-tag">{item.themeTag}</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* SPLIT-SCREEN QUESTIONS & ANSWERS PER PLAYER */}
+      {qaLog.length > 0 && (
+        <div className="reveal-compare-grid">
+          {playerOrder.slice(0, 2).map((pid, idx) => {
+            const pEntries = qaLog.filter((item) => (item.askerUid || item.asker) === pid);
+            const targetId = playerOrder.find((id) => id !== pid) || pid;
+            return (
+              <div key={pid} className="trail-box">
+                <div className="secret-word-top" style={{ marginBottom: 10 }}>
+                  <div className="ec-spec-seat-who">
+                    <PlayerAvatar
+                      name={nameOf(pid)}
+                      avatar={players[pid]?.avatar || ''}
+                      className={`seat-tone-${idx % 8}`}
+                      iconSize={15}
+                    />
+                    <div className="trail-heading" style={{ marginBottom: 0 }}>
+                      {nameOf(pid)} asking {nameOf(targetId)}
+                    </div>
+                  </div>
+                  <span className="pill pill-soft">{pEntries.length}</span>
+                </div>
+
+                {pEntries.length === 0 ? (
+                  <p className="muted-tiny" style={{ margin: 0 }}>
+                    No questions asked yet…
+                  </p>
+                ) : (
+                  <div className="qa-log">
+                    {pEntries.map((item, i) => {
+                      if (item.type === 'guess') {
+                        return (
+                          <div key={item.id || i} className="qa-row">
+                            <div className="qa-answer">
+                              <span>🎯 Final Guess:</span>
+                              <strong>“{item.word}”</strong>
+                              <span className={`pill ${item.correct ? 'pill-success' : 'pill-danger'}`}>
+                                {item.correct ? '✓ Correct!' : '✕ Wrong'}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      }
+                      return (
+                        <div key={item.id || i} className="qa-row">
+                          <div>“{item.question || item.text}”</div>
+                          <div className="qa-answer">
+                            <span className={`pill ${answerPillClass(item.answer)}`}>
+                              {item.answer}
+                            </span>
+                            {item.note && <span className="muted-tiny">— “{item.note}”</span>}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* VICTORY REVEAL */}
+      {game.phase === 'finished' && (
+        <div className="summary-box">
+          <span className="pill pill-warm">👑 {nameOf(game.winnerId)} Wins!</span>
+          <div className="reveal-compare-grid">
+            {playerOrder.map((pid) => {
+              const sec = game.revealedSecrets?.[pid];
+              if (!sec) return null;
+              return (
+                <div key={pid} className="reveal-item-card">
+                  <span className="muted-tiny">{nameOf(pid)}’s Secret Pick</span>
+                  <div className="media-item-title">{sec.word}</div>
+                  {sec.imageData && (
+                    <div className="media-photo-wrap">
+                      <img src={sec.imageData} alt={sec.word} className="media-photo" />
+                    </div>
+                  )}
+                  {sec.def && <p className="muted-tiny">{sec.def}</p>}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function SpectatorStage({ room, uid, onToggleSpectator }) {
   const game = room.game;
   const gameMeta = GAMES_CATALOG.find((g) => g.id === room.activeGame);
   const title = gameMeta?.title || 'Live Match';
   const players = room.players || {};
   const playerOrder = room.playerOrder || [];
   const nameOf = (pid) => players[pid]?.name || 'Player';
+  const isVoluntarySpec = Boolean(uid && players[uid]?.voluntarySpectator);
 
   const isMatchOver =
     game?.phase === 'finished' ||
@@ -263,245 +1659,25 @@ export function SpectatorStage({ room }) {
     );
   };
 
-  const renderLiarsCafe = () => {
-    const elimList = normalizeList(game.eliminated);
-    const tableMeta = CARD_SYMBOLS[game.tableCard] || CARD_SYMBOLS.KING;
-    return (
-      <div className="stack-md">
-        <div className="goblets-grid">
-          {playerOrder.map((pid) => {
-            const elim = elimList.includes(pid);
-            const gob = game.goblets?.[pid] || { taken: 0 };
-            const cardsLeft = normalizeList(game.hands?.[pid]).length;
-            const active = game.phase === 'playing' && game.turnUid === pid;
-            return (
-              <div
-                key={pid}
-                className={`goblet-seat ${elim ? 'is-eliminated' : ''} ${
-                  active ? 'is-active-turn' : ''
-                }`}
-              >
-                <div className="secret-word-top">
-                  <strong>{nameOf(pid)}</strong>
-                  {elim ? (
-                    <span className="pill pill-danger">☠ Out</span>
-                  ) : (
-                    <span className="muted-tiny">
-                      {cardsLeft} card{cardsLeft === 1 ? '' : 's'} · 1 in {Math.max(1, 6 - gob.taken)}
-                    </span>
-                  )}
-                </div>
-                <div className="goblet-rack">
-                  {[0, 1, 2, 3, 4, 5].map((i) => {
-                    const isSipped = i < gob.taken;
-                    const isCursed = elim && i === gob.taken - 1;
-                    const cupState = isCursed ? 'cursed' : isSipped ? 'safe' : 'full';
-                    return (
-                      <span
-                        key={i}
-                        className={`goblet-slot ${
-                          isCursed ? 'is-poison' : isSipped ? 'is-safe-drunk' : 'is-full'
-                        }`}
-                      >
-                        <MysteryCupArt state={cupState} size={24} />
-                      </span>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+  const renderLiarsCafe = () => (
+    <LiarsCafeSpectator
+      room={room}
+      game={game}
+      playerOrder={playerOrder}
+      players={players}
+      nameOf={nameOf}
+    />
+  );
 
-        {game.phase === 'playing' && (
-          <div className="tavern-pile-card">
-            <div className="pile-table-emblem">{tableMeta.symbol}</div>
-            <div className="pile-table-info">
-              <div className="display-title pile-title">{tableMeta.label}’s Table</div>
-              <p className="muted-text">
-                {game.lastPlay ? (
-                  <>
-                    <strong>{nameOf(game.lastPlay.by)}</strong> placed{' '}
-                    <strong>{game.lastPlay.count}</strong> face-down ({game.pileCount} in pile) ·
-                    Turn: <strong>{nameOf(game.turnUid)}</strong>
-                  </>
-                ) : (
-                  <>
-                    <strong>{nameOf(game.turnUid)}</strong> opens the table…
-                  </>
-                )}
-              </p>
-            </div>
-          </div>
-        )}
-
-        {(game.phase === 'drink' ||
-          game.phase === 'survived' ||
-          game.phase === 'eliminated_continue' ||
-          game.phase === 'finished') &&
-          game.callOutcome && (
-            <div className="reveal-panel">
-              <div className="clue-spotlight">
-                <span
-                  className={`pill ${game.callOutcome.wasLying ? 'pill-danger' : 'pill-success'}`}
-                >
-                  {game.callOutcome.wasLying ? 'CAUGHT BLUFFING!' : 'ALL HONEST CARDS!'}
-                </span>
-                <h3 className="display-title reveal-word">
-                  {nameOf(game.callOutcome.accusedUid)}’s Cards Flipped:
-                </h3>
-              </div>
-
-              <div className="flipped-cards-row">
-                {normalizeList(game.callOutcome.cards).map((c, idx) => {
-                  const meta = CARD_SYMBOLS[c] || CARD_SYMBOLS.KING;
-                  const valid = c === game.tableCard || c === 'JOKER';
-                  return (
-                    <div
-                      key={`${c}-${idx}`}
-                      style={{ animationDelay: `${idx * 110}ms` }}
-                      className={`liar-card is-flipped ${valid ? 'is-valid-flip' : 'is-lie-flip'}`}
-                    >
-                      <LiarsCardArt cardKey={c} />
-                      <span className="liar-card-name">{meta.label}</span>
-                      <span className={`pill ${valid ? 'pill-success' : 'pill-danger'}`}>
-                        {valid ? 'Truth ✓' : 'LIE! ✕'}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {game.phase === 'drink' && (
-                <p className="muted-text center-text">
-                  Holding breath… waiting for <strong>{nameOf(game.callOutcome.penalizedUid)}</strong>{' '}
-                  to sip a mystery cup…
-                </p>
-              )}
-              {game.phase === 'survived' && game.drinkOutcome && (
-                <div className="drink-prompt-box">
-                  <span className="pill pill-success">🍯 Safe Honey Tea — Survived!</span>
-                  <p className="muted-text">
-                    <strong>{nameOf(game.drinkOutcome.drinkerUid)}</strong> survived Cup #
-                    {game.drinkOutcome.drinksTaken} of 6!
-                  </p>
-                </div>
-              )}
-              {game.phase === 'eliminated_continue' && game.drinkOutcome && (
-                <div className="drink-prompt-box">
-                  <span className="pill pill-danger">☠️ Cursed Espresso!</span>
-                  <p className="muted-text">
-                    <strong>{nameOf(game.drinkOutcome.drinkerUid)}</strong> is out!
-                  </p>
-                </div>
-              )}
-              {game.phase === 'finished' && (
-                <div className="summary-box">
-                  <span className="pill pill-warm">👑 Last Survivor!</span>
-                  <h3 className="display-title summary-score">
-                    {nameOf(game.winnerId)} Wins the Café!
-                  </h3>
-                </div>
-              )}
-            </div>
-          )}
-
-        {normalizeList(game.log).length > 0 && (
-          <div className="trail-box">
-            <div className="trail-heading">Café Table Log</div>
-            <div className="compact-log">
-              {normalizeList(game.log).map((line, i) => (
-                <div key={i} className="muted-tiny">
-                  • {line}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-    );
-  };
-
-  const renderBluffCards = () => {
-    const deck = normalizeList(game.deck);
-    const faceUpRemoved = normalizeList(game.faceUpRemoved);
-    const elimSet = new Set(normalizeList(game.eliminatedInRound));
-    const protSet = new Set(normalizeList(game.protectedUids));
-    return (
-      <div className="stack-md">
-        <div className="role-banner">
-          <span>
-            <strong>Deck Remaining:</strong> {deck.length} card{deck.length === 1 ? '' : 's'}
-          </span>
-          {faceUpRemoved.length > 0 && (
-            <span>
-              <strong>Removed Face-Up:</strong>{' '}
-              {faceUpRemoved.map((v) => `${bluffInfo(v).name} (${v})`).join(', ')}
-            </span>
-          )}
-        </div>
-
-        <div className="bluff-table">
-          {playerOrder.map((pid) => {
-            const isOut = elimSet.has(pid);
-            const isShielded = protSet.has(pid);
-            const isTurn = game.phase === 'playing' && game.turnUid === pid;
-            const pDiscards = normalizeList(game.discards?.[pid]);
-            return (
-              <div
-                key={pid}
-                className={`bluff-seat ${isOut ? 'is-eliminated' : ''} ${
-                  isTurn ? 'is-active-turn' : ''
-                }`}
-              >
-                <div className="bluff-seat-head">
-                  <strong>{nameOf(pid)}</strong>
-                  <div className="sub-actions">
-                    <span className="pill pill-warm">{game.scores?.[pid] || 0} ★</span>
-                    {isOut && <span className="pill pill-danger">Out</span>}
-                    {!isOut && isShielded && <span className="pill pill-success">Shielded</span>}
-                    {isTurn && <span className="pill pill-accent">Turn</span>}
-                  </div>
-                </div>
-                <div className="muted-tiny">
-                  Discarded:{' '}
-                  {pDiscards.length > 0
-                    ? pDiscards.map((v) => `${bluffInfo(v).name}(${v})`).join(', ')
-                    : 'None'}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {(game.phase === 'round_end' || game.phase === 'finished') && (
-          <div className="waiting-box">
-            <span className="pill pill-warm">
-              {game.phase === 'finished'
-                ? `👑 ${nameOf(game.matchWinnerId)} Wins the Match!`
-                : game.roundWinnerId === 'tie'
-                ? 'Round Tied!'
-                : `${nameOf(game.roundWinnerId)} Wins Round ${game.round}!`}
-            </span>
-            {game.roundReason && <p className="muted-text">{game.roundReason}</p>}
-          </div>
-        )}
-
-        {normalizeList(game.log).length > 0 && (
-          <div className="trail-box">
-            <div className="trail-heading">Round Log</div>
-            <div className="compact-log">
-              {normalizeList(game.log).map((line, i) => (
-                <div key={i} className="muted-tiny">
-                  • {line}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-    );
-  };
+  const renderBluffCards = () => (
+    <BluffCardsSpectator
+      room={room}
+      game={game}
+      playerOrder={playerOrder}
+      players={players}
+      nameOf={nameOf}
+    />
+  );
 
   const renderSecretWord = () => {
     const clues = normalizeList(game.clues);
@@ -586,6 +1762,24 @@ export function SpectatorStage({ room }) {
   const renderWordDuel = () => {
     const p1 = playerOrder[0];
     const p2 = playerOrder[1];
+    const ALPHABET_ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+    const statusRank = { absent: 1, present: 2, correct: 3 };
+
+    const buildLetterMap = (rows) => {
+      const map = {};
+      for (const row of rows) {
+        const letters = String(row.word || '').toUpperCase().split('');
+        const statuses = normalizeList(row.statuses);
+        letters.forEach((ch, idx) => {
+          const st = statuses[idx] || 'absent';
+          if (!map[ch] || statusRank[st] > statusRank[map[ch]]) {
+            map[ch] = st;
+          }
+        });
+      }
+      return map;
+    };
+
     return (
       <div className="stack-md">
         {game.phase === 'setup' ? (
@@ -593,9 +1787,14 @@ export function SpectatorStage({ room }) {
             <p className="muted-text">Players are picking their secret 5-letter English words…</p>
           </div>
         ) : (
-          <div className="duel-split">
+          <div className="duel-columns is-equal">
             {[p1, p2].filter(Boolean).map((pid, idx) => {
               const rows = normalizeList(game.guessesByPlayer?.[pid]);
+              const letterMap = buildLetterMap(rows);
+              const vals = Object.values(letterMap);
+              const correctCnt = vals.filter((v) => v === 'correct').length;
+              const presentCnt = vals.filter((v) => v === 'present').length;
+              const absentCnt = vals.filter((v) => v === 'absent').length;
               const act = room.activity?.[pid]?.text || '';
               const m = act.match(/\((\d)\/5\)/);
               const typedDots = m ? Number(m[1]) : 0;
@@ -603,9 +1802,18 @@ export function SpectatorStage({ room }) {
               return (
                 <div key={pid} className={`duel-board-col ${idx === 1 ? 'is-secondary' : ''}`}>
                   <div className="secret-word-top">
-                    <div className="trail-heading">
-                      {nameOf(pid)} cracking {nameOf(oppId)} ({rows.length}/6)
+                    <div className="ec-spec-seat-who">
+                      <PlayerAvatar
+                        name={nameOf(pid)}
+                        avatar={players[pid]?.avatar || ''}
+                        className={`seat-tone-${idx % 8}`}
+                        iconSize={16}
+                      />
+                      <div className="trail-heading" style={{ marginBottom: 0 }}>
+                        {nameOf(pid)} cracking {nameOf(oppId)}
+                      </div>
                     </div>
+                    <span className="pill pill-soft">{rows.length} / 8</span>
                   </div>
                   <div className="duel-grid">
                     {rows.map((row, rIdx) => (
@@ -622,7 +1830,7 @@ export function SpectatorStage({ room }) {
                           ))}
                       </div>
                     ))}
-                    {game.phase === 'playing' && rows.length < 6 && (
+                    {game.phase === 'playing' && rows.length < 8 && (
                       <div className="duel-row">
                         {[0, 1, 2, 3, 4].map((slot) => (
                           <span
@@ -636,6 +1844,32 @@ export function SpectatorStage({ room }) {
                         ))}
                       </div>
                     )}
+                  </div>
+
+                  {/* Per-player Letters Tracker for Spectators */}
+                  <div className="wd-spec-letters-box">
+                    <div className="wd-spec-letters-head">
+                      <span className="bc-spec-sublabel">Letters Used</span>
+                      <span className="muted-tiny">
+                        {vals.length === 0
+                          ? 'No guesses yet'
+                          : `✓ ${correctCnt} · ↔ ${presentCnt} · ✕ ${absentCnt}`}
+                      </span>
+                    </div>
+                    <div className="keyboard-tracker wd-spec-kb" aria-label={`${nameOf(pid)} used letters`}>
+                      {ALPHABET_ROWS.map((kbRow) => (
+                        <div key={kbRow} className="kb-row">
+                          {kbRow.split('').map((ch) => (
+                            <span
+                              key={ch}
+                              className={`kb-key is-${letterMap[ch] || 'unused'}`}
+                            >
+                              {ch}
+                            </span>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               );
@@ -668,96 +1902,15 @@ export function SpectatorStage({ room }) {
     );
   };
 
-  const renderGuessWho = () => {
-    const isFree = game.mode === 'free';
-    const dealtBoard = normalizeList(game.boardItems);
-    const boardItems = isFree
-      ? []
-      : dealtBoard.length > 0
-      ? dealtBoard
-      : game.boardId === 'all'
-      ? normalizeList(game.mixedItems)
-      : (GUESS_WHO_BOARDS.find((b) => b.id === game.boardId)?.items || GUESS_WHO_BOARDS[0].items).slice(0, 16);
-    const boardTitle = isFree
-      ? 'Free “Who Am I?”'
-      : game.boardId === 'all'
-      ? 'All Themes Mix'
-      : GUESS_WHO_BOARDS.find((b) => b.id === game.boardId)?.title || 'Guess Who';
-    const qaLog = normalizeList(game.qaLog);
-
-    return (
-      <div className="stack-md">
-        <div className="role-banner">
-          <span>
-            <strong>Board:</strong> {boardTitle}
-          </span>
-          {game.phase !== 'setup' && game.phase !== 'finished' && (
-            <span>
-              <strong>Turn:</strong> {nameOf(game.turnUid)}
-            </span>
-          )}
-        </div>
-
-        {game.pendingQuestion && game.phase === 'answering' && (
-          <div className="clue-spotlight">
-            <span className="muted-tiny">{nameOf(game.pendingQuestion.askerUid)} asked</span>
-            <div className="clue-spotlight-text">“{game.pendingQuestion.text}”</div>
-          </div>
-        )}
-
-        {boardItems.length > 0 && game.phase !== 'finished' && (
-          <div className="gw-board">
-            {boardItems.map((item) => (
-              <div key={item.id || item.word} className="gw-card">
-                <span className="gw-card-word">{item.word}</span>
-                {item.themeTag && <span className="muted-tiny">{item.themeTag}</span>}
-              </div>
-            ))}
-          </div>
-        )}
-
-        {qaLog.length > 0 && (
-          <div className="trail-box">
-            <div className="trail-heading">Questions &amp; Answers</div>
-            <div className="compact-log">
-              {qaLog.map((item, i) => (
-                <div key={i} className="history-row">
-                  <span>
-                    <strong>{nameOf(item.askerUid || item.asker)}:</strong>{' '}
-                    {item.text || item.question}
-                  </span>
-                  <span className="pill pill-soft">{item.answer}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {game.phase === 'finished' && (
-          <div className="summary-box">
-            <span className="pill pill-warm">👑 {nameOf(game.winnerId)} Wins!</span>
-            <div className="reveal-compare-grid">
-              {playerOrder.map((pid) => {
-                const sec = game.revealedSecrets?.[pid];
-                if (!sec) return null;
-                return (
-                  <div key={pid} className="reveal-item-card">
-                    <span className="muted-tiny">{nameOf(pid)}’s Secret Pick</span>
-                    <div className="media-item-title">{sec.word}</div>
-                    {sec.imageData && (
-                      <div className="media-photo-wrap">
-                        <img src={sec.imageData} alt={sec.word} className="media-photo" />
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-      </div>
-    );
-  };
+  const renderGuessWho = () => (
+    <GuessWhoSpectator
+      room={room}
+      game={game}
+      playerOrder={playerOrder}
+      players={players}
+      nameOf={nameOf}
+    />
+  );
 
   const renderWordGrid = () => {
     const words = normalizeList(game.words);
@@ -976,116 +2129,15 @@ export function SpectatorStage({ room }) {
     );
   };
 
-  const renderExplodingCats = () => {
-    const deck = normalizeList(game.deck);
-    const discardPile = normalizeList(game.discardPile);
-    const elimList = normalizeList(game.eliminated);
-    const bombs = deck.filter((c) => c === 'BOMB').length;
-    const risk = deck.length > 0 ? Math.round((bombs / deck.length) * 100) : 0;
-    const topDiscard = discardPile[discardPile.length - 1] || null;
-    return (
-      <div className="stack-md">
-        <div className="ec-seats-grid">
-          {playerOrder.map((pid) => {
-            const isOut = elimList.includes(pid);
-            const isTurn = game.phase === 'playing' && game.turnUid === pid;
-            const handLen = normalizeList(game.hands?.[pid]).length;
-            return (
-              <div
-                key={pid}
-                className={`ec-seat-card ${isOut ? 'is-eliminated' : ''} ${
-                  isTurn ? 'is-active-turn' : ''
-                }`}
-              >
-                <div className="ec-seat-top">
-                  <strong>{nameOf(pid)}</strong>
-                  {isOut ? (
-                    <span className="pill pill-danger">💥 Out</span>
-                  ) : isTurn ? (
-                    <span className="pill pill-warm">
-                      {(game.turnsRemaining || 1) > 1 ? `${game.turnsRemaining}× Turn` : 'Turn'}
-                    </span>
-                  ) : null}
-                </div>
-                <span className="muted-tiny">
-                  {isOut ? 'Exploded' : `${handLen} card${handLen === 1 ? '' : 's'}`}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-
-        {game.phase === 'nope_window' && game.pendingAction && (
-          <div
-            className={`ec-nope-banner ${
-              (game.pendingAction.nopeCount || 0) % 2 === 1 ? 'is-cancelled' : ''
-            }`}
-          >
-            <span className="pill pill-warm">
-              {game.pendingAction.nopeCount === 0
-                ? '⏳ Chance to NOPE!'
-                : (game.pendingAction.nopeCount || 0) % 2 === 1
-                ? `🚫 NOPED ×${game.pendingAction.nopeCount}!`
-                : `✅ YUP! (Noped ×${game.pendingAction.nopeCount})`}
-            </span>
-            <div className="display-title">
-              <strong>{nameOf(game.pendingAction.by)}</strong> played{' '}
-              <strong>
-                {EC_CARD_META[game.pendingAction.cardType]?.name || game.pendingAction.cardType}
-              </strong>
-            </div>
-          </div>
-        )}
-
-        <div className="ec-table-center">
-          <div className="ec-deck-box">
-            <div className="pile-deck-stack" aria-hidden="true">
-              <span className="pile-stack-layer is-back" />
-              <ExplodingCatCardArt type="BACK" />
-              <span className="pile-count-badge">{deck.length}</span>
-            </div>
-            <div className="ec-deck-info">
-              <div className="display-title pile-title">Draw Deck ({deck.length})</div>
-              <p className="muted-tiny">
-                {bombs} Exploding Cat{bombs === 1 ? '' : 's'} · <strong>{risk}%</strong> danger
-              </p>
-            </div>
-          </div>
-          <div className="ec-discard-box">
-            <span className="muted-tiny">Last Played</span>
-            {topDiscard ? (
-              <div className="ec-discard-preview">
-                <ExplodingCatCardArt type={topDiscard} />
-                <strong>{EC_CARD_META[topDiscard]?.name || topDiscard}</strong>
-              </div>
-            ) : (
-              <span className="muted-tiny">None yet</span>
-            )}
-          </div>
-        </div>
-
-        {game.phase === 'finished' && (
-          <div className="summary-box">
-            <span className="pill pill-warm">👑 Last Cat Standing!</span>
-            <h3 className="display-title summary-score">{nameOf(game.winnerId)} Wins!</h3>
-          </div>
-        )}
-
-        {normalizeList(game.log).length > 0 && (
-          <div className="trail-box">
-            <div className="trail-heading">Table Log</div>
-            <div className="compact-log">
-              {normalizeList(game.log).map((line, i) => (
-                <div key={i} className="muted-tiny">
-                  • {line}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-    );
-  };
+  const renderExplodingCats = () => (
+    <ExplodingCatsSpectator
+      room={room}
+      game={game}
+      playerOrder={playerOrder}
+      players={players}
+      nameOf={nameOf}
+    />
+  );
 
   const renderCafeEscape = () => {
     const map = getEscapeMap(game.mapId);
@@ -1191,11 +2243,29 @@ export function SpectatorStage({ room }) {
           <span className="calm-game-name">{title}</span>
           {game?.round ? <span className="pill pill-soft">Round {game.round}</span> : null}
         </div>
-        <span className="muted-tiny">
-          {isMatchOver
-            ? 'Match ended — you’ll join automatically next game!'
-            : 'Spoiler-free · Auto-joins next game'}
-        </span>
+        <div className="stage-actions">
+          {onToggleSpectator && (
+            <button
+              type="button"
+              className={`btn btn-sm ${isVoluntarySpec ? 'btn-primary' : 'btn-ghost'}`}
+              onClick={() => onToggleSpectator(!isVoluntarySpec)}
+              title={
+                isVoluntarySpec
+                  ? 'Queue yourself to take a seat when this match ends'
+                  : 'Stay in Spectator mode even after this match ends'
+              }
+            >
+              {isVoluntarySpec ? '🪑 Join Next Game' : '✓ Joining Next · Stay Spectator'}
+            </button>
+          )}
+          {!onToggleSpectator && (
+            <span className="muted-tiny">
+              {isMatchOver
+                ? 'Match ended — you’ll join automatically next game!'
+                : 'Live table view'}
+            </span>
+          )}
+        </div>
       </div>
 
       {game?.type === 'spectrum' && renderTasteScale()}

@@ -7448,3 +7448,752 @@ option {
     gap: 10px;
   }
 }
+
+/* ==========================================================================
+   LIVE EXPLODING CATS SPECTATOR THEATER & SELF-SPECTATE CONTROLS
+   ========================================================================== */
+.lobby-strip-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.spectator-self-btn {
+  margin-left: auto;
+}
+
+.ec-spec-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ec-spec-pills {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+/* Live Action Spotlight Banner */
+.ec-spec-spotlight {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #211812 0%, #140e0a 100%);
+  border: 2px solid #c99a3e;
+  color: #f7e8c8;
+  box-shadow: 0 10px 26px rgba(10, 6, 3, 0.45), inset 0 1px 0 rgba(255, 224, 158, 0.16);
+  animation: cardDealIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ec-spec-spotlight.is-nope.is-cancelled {
+  border-color: #c278f5;
+  background: linear-gradient(145deg, #271535 0%, #160c1f 100%);
+}
+
+.ec-spec-spotlight.is-defuse {
+  border-color: #53ba82;
+  background: linear-gradient(145deg, #132c1f 0%, #0b1b13 100%);
+}
+
+.ec-spec-spotlight.is-favor {
+  border-color: #e2ae48;
+}
+
+.ec-spec-dual-cards {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.ec-spec-spot-card {
+  position: relative;
+  width: 74px;
+  height: 74px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 2px solid #d4a34c;
+  background: #0d0b09;
+  flex-shrink: 0;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5);
+}
+
+.ec-spec-spot-card .ec-tarot-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ec-spec-pair-badge {
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #e0ac42 0%, #a8741a 100%);
+  color: #1a1004;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.ec-spec-spot-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ec-spec-spot-badges {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ec-spec-spot-title {
+  font-size: 18px;
+  color: #fae5b4;
+}
+
+.ec-spec-spotlight .muted-tiny {
+  color: #d6c3a3;
+  margin: 0;
+}
+
+/* Live Current-Turn Banner */
+.ec-spec-live-turn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 15px;
+  border-radius: 13px;
+  background: var(--surface-soft);
+  border: 1.5px solid #b58c42;
+  box-shadow: var(--shadow-sm);
+}
+
+.ec-spec-turn-left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.ec-spec-turn-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 15px;
+}
+
+/* Risk Meter under Draw Deck */
+.ec-spec-risk-bar {
+  width: 100%;
+  max-width: 170px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 245, 224, 0.14);
+  overflow: hidden;
+  margin-top: 6px;
+  border: 1px solid rgba(212, 166, 82, 0.3);
+}
+
+.ec-spec-risk-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #47a872 0%, #6dd196 100%);
+  transition: width 260ms ease;
+}
+
+.ec-spec-risk-fill.is-med {
+  background: linear-gradient(90deg, #d4962c 0%, #f0be5b 100%);
+}
+
+.ec-spec-risk-fill.is-high {
+  background: linear-gradient(90deg, #b83232 0%, #f06055 100%);
+}
+
+/* Recent Plays Tarot Trail */
+.ec-spec-felt {
+  align-items: center;
+}
+
+.ec-spec-recent-box {
+  flex: 1;
+  min-width: 200px;
+}
+
+.ec-spec-discard-trail {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+/* Mini Obsidian & Gold Tarot Card for Spectators */
+.ec-spec-mini-card {
+  width: 82px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #12100e;
+  border: 1.5px solid #c9a252;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+  transition: transform 140ms ease;
+}
+
+.ec-spec-mini-card.is-latest {
+  border-color: #f7d688;
+  box-shadow: 0 0 0 2px rgba(247, 214, 136, 0.35), 0 6px 14px rgba(0, 0, 0, 0.55);
+  transform: translateY(-2px);
+}
+
+.ec-spec-mini-card.is-compact {
+  width: 72px;
+}
+
+.ec-spec-mini-card.is-bomb-alert {
+  border-color: #f05a5a;
+  box-shadow: 0 0 0 2px rgba(240, 90, 90, 0.45), 0 6px 14px rgba(0, 0, 0, 0.55);
+}
+
+.ec-spec-mini-bar {
+  font-size: 7.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: center;
+  padding: 2px 3px;
+  background: #221c16;
+  color: #f4e2bc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ec-spec-mini-card.is-kind-defuse .ec-spec-mini-bar {
+  background: #1d663f;
+  color: #eafff2;
+}
+.ec-spec-mini-card.is-kind-nope .ec-spec-mini-bar {
+  background: #54247d;
+  color: #f6edff;
+}
+.ec-spec-mini-card.is-kind-action .ec-spec-mini-bar {
+  background: #94242c;
+  color: #fff1f2;
+}
+.ec-spec-mini-card.is-kind-cat .ec-spec-mini-bar {
+  background: #9e6e1c;
+  color: #fff8e6;
+}
+.ec-spec-mini-card.is-kind-bomb .ec-spec-mini-bar {
+  background: #b82525;
+  color: #fff;
+}
+
+.ec-spec-mini-card .ec-tarot-img {
+  width: 100%;
+  aspect-ratio: 6 / 5;
+  object-fit: cover;
+}
+
+.ec-spec-mini-name {
+  font-family: var(--font-display);
+  font-size: 9px;
+  font-weight: 700;
+  color: #f6e3b8;
+  text-align: center;
+  padding: 3px 3px 4px;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Broadcaster Deck Top-3 Preview */
+.ec-spec-peek-deck {
+  padding: 12px 14px;
+  border-radius: 13px;
+  background: linear-gradient(145deg, #1b1424 0%, #120d18 100%);
+  border: 1.5px solid #8a64b8;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ec-spec-peek-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #e6d3ff;
+}
+
+.ec-spec-peek-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Spectator Seats Grid + Card Fans */
+.ec-spec-seats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.ec-spec-seats.is-open-hands {
+  grid-template-columns: 1fr;
+}
+
+.ec-spec-seat {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 13px;
+}
+
+.ec-spec-seat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ec-spec-seat-who {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.ec-spec-seat-who .seat-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  font-size: 14px;
+}
+
+.ec-spec-seat-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ec-spec-seat-meta strong {
+  font-size: 13.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ec-spec-card-fan {
+  display: flex;
+  align-items: center;
+  padding-left: 6px;
+  min-height: 44px;
+}
+
+.ec-spec-fan-back {
+  width: 30px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 5px;
+  border: 1.2px solid #d4a34c;
+  margin-left: -10px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  transition: transform 140ms ease;
+}
+
+.ec-spec-fan-back:first-child {
+  margin-left: 0;
+}
+
+.ec-spec-fan-more {
+  margin-left: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--gold-bright);
+}
+
+.ec-spec-open-hand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+@media (max-width: 640px) {
+  .ec-spec-spotlight {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .ec-spec-spot-card {
+    width: 60px;
+    height: 60px;
+  }
+
+  .ec-spec-spot-title {
+    font-size: 15.5px;
+  }
+
+  .ec-spec-mini-card {
+    width: 68px;
+  }
+
+  .ec-spec-mini-card.is-compact {
+    width: 62px;
+  }
+
+  .ec-spec-seats {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   LIAR'S CAFÉ LIVE VISUAL SPECTATOR CARDS & BLUFF REVEAL STRIP
+   ========================================================================== */
+.lc-spec-felt {
+  align-items: center;
+}
+
+.lc-spec-lastplay-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.lc-spec-back-card {
+  width: 44px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  animation: cardDealIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.lc-spec-back-card .liar-card-back-svg {
+  width: 42px;
+  height: 56px;
+}
+
+.lc-spec-fan-card {
+  width: 32px;
+  height: 44px;
+  margin-left: -10px;
+  display: grid;
+  place-items: center;
+}
+
+.lc-spec-fan-card:first-child {
+  margin-left: 0;
+}
+
+.lc-spec-fan-card .liar-card-back-svg {
+  width: 32px;
+  height: 44px;
+}
+
+.lc-spec-mini-card {
+  width: 78px;
+  border-radius: 9px;
+  overflow: hidden;
+  background: #17120e;
+  border: 1.5px solid #c99a3e;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 4px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.42);
+  animation: cardDealIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.lc-spec-mini-card.is-truth {
+  border-color: #4ea374;
+}
+
+.lc-spec-mini-card.is-joker {
+  border-color: #f0be5b;
+}
+
+.lc-spec-mini-card.is-bluff {
+  border-color: #c94c56;
+}
+
+.lc-spec-mini-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 5px;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: #2b2018;
+  color: #f6e7c6;
+}
+
+.lc-spec-mini-card.is-truth .lc-spec-mini-top {
+  background: #1e6b43;
+  color: #ebfff4;
+}
+
+.lc-spec-mini-card.is-joker .lc-spec-mini-top {
+  background: #a8751d;
+  color: #fff8e6;
+}
+
+.lc-spec-mini-card.is-bluff .lc-spec-mini-top {
+  background: #8f232c;
+  color: #fff0f1;
+}
+
+.lc-spec-mini-card .liar-card-svg {
+  width: 52px;
+  height: 56px;
+  margin: 4px auto 2px;
+}
+
+.lc-spec-mini-label {
+  font-family: var(--font-display);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #f6e3b8;
+  text-align: center;
+  line-height: 1.1;
+}
+
+@media (max-width: 640px) {
+  .lc-spec-mini-card {
+    width: 68px;
+  }
+
+  .lc-spec-mini-card .liar-card-svg {
+    width: 44px;
+    height: 48px;
+  }
+}
+
+/* ==========================================================================
+   MINIMAL BLUFF CARDS LIVE VISUAL SPECTATOR CARDS & DISCARD TRAILS
+   ========================================================================== */
+.bc-spec-felt {
+  align-items: center;
+}
+
+.bc-spec-latest-line {
+  margin-top: 6px;
+  font-size: 12px;
+  font-style: italic;
+  color: #f3dfb8;
+  line-height: 1.35;
+}
+
+.bc-spec-aside-box {
+  flex: 1;
+  min-width: 170px;
+}
+
+.bc-spec-mini-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 4px;
+}
+
+.bc-spec-seat-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bc-spec-sublabel {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.bc-spec-mini-card {
+  width: 76px;
+  border-radius: 9px;
+  overflow: hidden;
+  background: #17120e;
+  border: 1.5px solid #b58d46;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 4px;
+  box-shadow: 0 3px 9px rgba(0, 0, 0, 0.4);
+  animation: cardDealIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bc-spec-mini-card.is-hand {
+  border-color: #4ea374;
+}
+
+.bc-spec-mini-card.is-crown {
+  border-color: #f5cc66;
+  box-shadow: 0 0 0 2px rgba(245, 204, 102, 0.35), 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+.bc-spec-mini-card.is-burned {
+  border-style: dashed;
+  border-color: #a678d6;
+}
+
+.bc-spec-mini-card.is-discard {
+  opacity: 0.88;
+}
+
+.bc-spec-mini-card.is-discard.is-latest {
+  opacity: 1;
+  border-color: #f0c259;
+  transform: translateY(-1px);
+}
+
+.bc-spec-mini-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 5px;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: #2b2018;
+  color: #f6e7c6;
+}
+
+.bc-spec-mini-card.is-hand .bc-spec-mini-top {
+  background: #1e6b43;
+  color: #ebfff4;
+}
+
+.bc-spec-mini-card.is-crown .bc-spec-mini-top {
+  background: #b58024;
+  color: #fff8e6;
+}
+
+.bc-spec-mini-card.is-burned .bc-spec-mini-top {
+  background: #54247d;
+  color: #f6edff;
+}
+
+.bc-spec-mini-card .bluff-card-svg {
+  width: 56px;
+  height: 42px;
+  margin: 4px auto 2px;
+}
+
+.bc-spec-mini-name {
+  font-family: var(--font-display);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #f6e3b8;
+  text-align: center;
+  line-height: 1.1;
+}
+
+@media (max-width: 640px) {
+  .bc-spec-mini-card {
+    width: 66px;
+  }
+
+  .bc-spec-mini-card .bluff-card-svg {
+    width: 48px;
+    height: 36px;
+  }
+}
+
+/* ==========================================================================
+   5-LETTER WORD DUEL SPECTATOR LETTER TRACKER & DARK-CARD KEYBOARD CONTRAST
+   ========================================================================== */
+.wd-spec-letters-box {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wd-spec-letters-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wd-spec-kb .kb-row {
+  gap: 3px;
+}
+
+.wd-spec-kb .kb-key {
+  min-width: 23px;
+  height: 25px;
+  padding: 0 4px;
+  font-size: 11px;
+}
+
+[data-theme='dark'] .kb-key.is-absent {
+  background: #231912;
+  border-color: #3d2e23;
+  color: #77634f;
+}
+
+[data-theme='dark'] .letter-tile.is-absent {
+  background: #261b14;
+  border-color: #463529;
+  color: #9e8870;
+}
+
+/* Text Guess Who Spectator Play-Along 4x4 Grid Tiles */
+.gw-spec-tile {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 3px;
+  padding: 11px 8px;
+  cursor: pointer;
+  color: var(--ink);
+}
+
+.gw-spec-tile .gw-word {
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.2;
+}
+
+.gw-spec-tag {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}

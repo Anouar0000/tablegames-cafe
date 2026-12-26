@@ -231,33 +231,188 @@ export async function createRoom(uid, nickname, avatar = '') {
 
 export function promoteSpectators(room) {
   if (!room) return room;
-  const order = [...normalizeArray(room.playerOrder)];
+  let order = [...normalizeArray(room.playerOrder)];
   const specs = [...normalizeArray(room.spectatorOrder)];
-  if (specs.length === 0 || order.length >= MAX_ROOM_PLAYERS) return room;
-
   const nextPlayers = { ...(room.players || {}) };
-  const promotedNames = [];
-  const remainingSpecs = [];
+  let changed = false;
 
+  // 1. Move any seated player who requested to spectate the next game
+  const sittingOut = [];
+  order = order.filter((pid) => {
+    if (nextPlayers[pid]?.sitOutNext) {
+      sittingOut.push(pid);
+      nextPlayers[pid] = {
+        ...nextPlayers[pid],
+        spectator: true,
+        voluntarySpectator: true,
+        sitOutNext: false,
+      };
+      changed = true;
+      return false;
+    }
+    return true;
+  });
+
+  // 2. Auto-promote only non-voluntary spectators (players who joined mid-game or queued to rejoin)
+  const remainingSpecs = [...sittingOut];
   for (const sid of specs) {
-    if (order.length < MAX_ROOM_PLAYERS) {
+    const p = nextPlayers[sid];
+    const wantsToStaySpectator = Boolean(p?.voluntarySpectator);
+    if (!wantsToStaySpectator && order.length < MAX_ROOM_PLAYERS) {
       if (!order.includes(sid)) order.push(sid);
-      if (nextPlayers[sid]) {
-        nextPlayers[sid] = { ...nextPlayers[sid], spectator: false };
-        promotedNames.push(nextPlayers[sid].name);
+      if (p) {
+        nextPlayers[sid] = {
+          ...p,
+          spectator: false,
+          voluntarySpectator: false,
+          sitOutNext: false,
+        };
       }
-    } else {
+      changed = true;
+    } else if (!remainingSpecs.includes(sid)) {
       remainingSpecs.push(sid);
     }
   }
 
-  if (promotedNames.length === 0) return room;
+  if (!changed) return room;
+  const nextHostId = order.includes(room.hostId) ? room.hostId : order[0] || room.hostId;
   return {
     ...room,
+    hostId: nextHostId,
     playerOrder: order,
     spectatorOrder: remainingSpecs,
     players: nextPlayers,
   };
+}
+
+export async function setSpectatorMode(code, uid, wantSpectator) {
+  if (!code || !uid) return;
+  await updateRoomPublic(code, (current) => {
+    if (!current || !current.players?.[uid]) return current;
+    const player = current.players[uid];
+    const isSeated = current.playerOrder.includes(uid);
+    const isSpec = current.spectatorOrder.includes(uid);
+    const inGame = Boolean(current.activeGame);
+    const now = Date.now();
+
+    if (wantSpectator) {
+      // During an active game: if seated, mark to sit out next game; if already spectating, mark voluntary
+      if (inGame) {
+        if (isSpec) {
+          return {
+            ...current,
+            players: {
+              ...current.players,
+              [uid]: { ...player, spectator: true, voluntarySpectator: true, sitOutNext: false },
+            },
+          };
+        }
+        if (isSeated) {
+          return {
+            ...current,
+            players: {
+              ...current.players,
+              [uid]: { ...player, sitOutNext: true },
+            },
+          };
+        }
+        return current;
+      }
+
+      // In Lobby: move immediately to spectatorOrder
+      if (isSpec && player.voluntarySpectator) return current;
+      const nextOrder = current.playerOrder.filter((id) => id !== uid);
+      const nextSpecs = current.spectatorOrder.includes(uid)
+        ? current.spectatorOrder
+        : [...current.spectatorOrder, uid];
+      const nextHostId = nextOrder.includes(current.hostId)
+        ? current.hostId
+        : nextOrder[0] || current.hostId;
+
+      return {
+        ...current,
+        updatedAt: now,
+        hostId: nextHostId,
+        playerOrder: nextOrder,
+        spectatorOrder: nextSpecs,
+        players: {
+          ...current.players,
+          [uid]: {
+            ...player,
+            spectator: true,
+            voluntarySpectator: true,
+            sitOutNext: false,
+          },
+        },
+        chat: [
+          ...current.chat.slice(-55),
+          {
+            id: 'sys-' + now,
+            system: true,
+            text: `${player.name} switched to Spectator mode 👁`,
+            ts: now,
+          },
+        ],
+      };
+    }
+
+    // wantSpectator === false -> Join table / cancel sit-out
+    if (inGame) {
+      return {
+        ...current,
+        players: {
+          ...current.players,
+          [uid]: {
+            ...player,
+            voluntarySpectator: false,
+            sitOutNext: false,
+          },
+        },
+      };
+    }
+
+    // In Lobby: take a seat immediately if room has space
+    if (isSeated) {
+      return {
+        ...current,
+        players: {
+          ...current.players,
+          [uid]: { ...player, spectator: false, voluntarySpectator: false, sitOutNext: false },
+        },
+      };
+    }
+    if (current.playerOrder.length >= MAX_ROOM_PLAYERS) return current;
+
+    const nextSpecs = current.spectatorOrder.filter((id) => id !== uid);
+    const nextOrder = [...current.playerOrder, uid];
+    const nextHostId = nextOrder.includes(current.hostId) ? current.hostId : nextOrder[0];
+
+    return {
+      ...current,
+      updatedAt: now,
+      hostId: nextHostId,
+      playerOrder: nextOrder,
+      spectatorOrder: nextSpecs,
+      players: {
+        ...current.players,
+        [uid]: {
+          ...player,
+          spectator: false,
+          voluntarySpectator: false,
+          sitOutNext: false,
+        },
+      },
+      chat: [
+        ...current.chat.slice(-55),
+        {
+          id: 'sys-' + now,
+          system: true,
+          text: `${player.name} took a seat at the table 🪑`,
+          ts: now,
+        },
+      ],
+    };
+  });
 }
 
 export async function leaveRoom(code, uid) {
@@ -342,6 +497,8 @@ function applyJoinToRoom(current, uid, rawName, avatar = '') {
         avatar: cleanAvatar,
         joinedAt: current.players[uid]?.joinedAt || now,
         spectator: joinAsSpectator,
+        voluntarySpectator: false,
+        sitOutNext: false,
       },
     },
     chat,

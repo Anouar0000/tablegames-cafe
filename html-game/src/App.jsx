@@ -12,6 +12,7 @@ import {
   promoteSpectators,
   sendChatMessage,
   setPlayerActivity,
+  setSpectatorMode,
   subscribeRoom,
   updateRoomPublic,
 } from './lib/roomStore';
@@ -149,6 +150,9 @@ export default function App() {
     ? (room.spectatorOrder || []).map((id) => room.players[id]).filter(Boolean)
     : [];
   const isSpectator = Boolean(room && !room.playerOrder.includes(uid));
+  const myPlayerRecord = room?.players?.[uid] || null;
+  const isVoluntarySpectator = Boolean(isSpectator && myPlayerRecord?.voluntarySpectator);
+  const willSitOutNext = Boolean(!isSpectator && myPlayerRecord?.sitOutNext);
   const playerCount = playersList.length;
   const hasTwoPlayers = playerCount >= 2;
   const opponent = playersList.find((p) => p.uid !== uid) || null;
@@ -288,6 +292,11 @@ export default function App() {
   const handleSendChat = async (text) => {
     if (!roomCode || !uid) return;
     await sendChatMessage(roomCode, uid, myName, text);
+  };
+
+  const handleToggleSpectator = async (wantSpectator) => {
+    if (!roomCode || !uid) return;
+    await setSpectatorMode(roomCode, uid, wantSpectator);
   };
 
   const handleActivity = (label) => {
@@ -584,51 +593,89 @@ export default function App() {
                 </div>
               ) : (
                 <div className="presence-multi-bar" aria-label="Players at the table">
-                  {playersList.map((p, idx) => {
-                    const isMe = p.uid === uid;
-                    const act =
-                      room?.activity?.[p.uid]?.text || (room?.activeGame ? 'Playing' : 'In lobby');
-                    return (
-                      <div key={p.uid} className="multi-seat-chip">
-                        <PlayerAvatar
-                          name={p.name}
-                          avatar={p.avatar || ''}
-                          fallback="P"
-                          className={`seat-tone-${idx % 8}`}
-                        />
-                        <div className="seat-info">
-                          <div className="seat-name">
-                            {p.name} {isMe && <span className="seat-you-tag">You</span>}
-                          </div>
-                          <div className="seat-activity">
-                            <span className={`live-pulse ${isMe ? 'is-mine' : 'is-opp'}`} />
-                            <span>{act}</span>
+                  {playersList.length === 0 ? (
+                    <div className="muted-tiny">
+                      No players seated yet — click <strong>Join Table</strong> below to take a seat.
+                    </div>
+                  ) : (
+                    playersList.map((p, idx) => {
+                      const isMe = p.uid === uid;
+                      const act =
+                        room?.activity?.[p.uid]?.text || (room?.activeGame ? 'Playing' : 'In lobby');
+                      return (
+                        <div key={p.uid} className="multi-seat-chip">
+                          <PlayerAvatar
+                            name={p.name}
+                            avatar={p.avatar || ''}
+                            fallback="P"
+                            className={`seat-tone-${idx % 8}`}
+                          />
+                          <div className="seat-info">
+                            <div className="seat-name">
+                              {p.name} {isMe && <span className="seat-you-tag">You</span>}
+                            </div>
+                            <div className="seat-activity">
+                              <span className={`live-pulse ${isMe ? 'is-mine' : 'is-opp'}`} />
+                              <span>{act}</span>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })
+                  )}
                 </div>
               )}
 
-              {spectatorsList.length > 0 && (
+              {(spectatorsList.length > 0 || (room.activeGame && !isSpectator)) && (
                 <div className="spectators-strip" aria-label="Spectators watching">
-                  <span className="pill pill-soft">👁 Watching</span>
-                  {spectatorsList.map((s) => (
-                    <span
-                      key={s.uid}
-                      className={`spectator-chip ${s.uid === uid ? 'is-me' : ''}`}
+                  {spectatorsList.length > 0 && (
+                    <>
+                      <span className="pill pill-soft">👁 Watching ({spectatorsList.length})</span>
+                      {spectatorsList.map((s) => (
+                        <span
+                          key={s.uid}
+                          className={`spectator-chip ${s.uid === uid ? 'is-me' : ''}`}
+                        >
+                          {s.avatar && <PlayerLogoIcon logoId={s.avatar} size={13} />}
+                          {s.name}
+                          {s.uid === uid ? ' (You)' : ''}
+                        </span>
+                      ))}
+                    </>
+                  )}
+
+                  {room.activeGame && !isSpectator && (
+                    <button
+                      type="button"
+                      className={`btn btn-sm spectator-self-btn ${
+                        willSitOutNext ? 'btn-primary' : 'btn-ghost'
+                      }`}
+                      onClick={() => handleToggleSpectator(!willSitOutNext)}
+                      title="Switch to Spectator mode automatically once this game finishes"
                     >
-                      {s.avatar && <PlayerLogoIcon logoId={s.avatar} size={13} />}
-                      {s.name}
-                      {s.uid === uid ? ' (You)' : ''}
-                    </span>
-                  ))}
+                      {willSitOutNext ? '✓ Spectating Next Game (Cancel)' : '👁 Spectate Next Game'}
+                    </button>
+                  )}
+
+                  {!room.activeGame && isSpectator && (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm spectator-self-btn"
+                      disabled={playerCount >= MAX_ROOM_PLAYERS}
+                      onClick={() => handleToggleSpectator(false)}
+                    >
+                      {playerCount >= MAX_ROOM_PLAYERS ? 'Table Full' : '🪑 Join Table'}
+                    </button>
+                  )}
                 </div>
               )}
 
               {isSpectator && room.activeGame && room.game ? (
-                <SpectatorStage room={room} />
+                <SpectatorStage
+                  room={room}
+                  uid={uid}
+                  onToggleSpectator={handleToggleSpectator}
+                />
               ) : room.activeGame === 'spectrum' && room.game ? (
                 <WordSpectrumGame
                   room={room}
@@ -725,10 +772,42 @@ export default function App() {
                       </div>
                     </div>
 
-                    <span className="pill pill-soft">
-                      {playerCount} / {MAX_ROOM_PLAYERS} Seated
-                    </span>
+                    <div className="lobby-strip-right">
+                      <span className="pill pill-soft">
+                        {playerCount} / {MAX_ROOM_PLAYERS} Seated
+                      </span>
+                      {isSpectator ? (
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          disabled={playerCount >= MAX_ROOM_PLAYERS}
+                          onClick={() => handleToggleSpectator(false)}
+                        >
+                          {playerCount >= MAX_ROOM_PLAYERS ? 'Table Full' : '🪑 Join Table'}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => handleToggleSpectator(true)}
+                          title="Sit out and watch live as a spectator"
+                        >
+                          👁 Spectate
+                        </button>
+                      )}
+                    </div>
                   </div>
+
+                  {isSpectator && (
+                    <div className="notice-strip">
+                      <span>
+                        👁 You are in <strong>Spectator Mode</strong>
+                        {isVoluntarySpectator
+                          ? ' — you’ll watch live when a game starts until you click Join Table.'
+                          : ' — you’ll automatically join when a seat opens.'}
+                      </span>
+                    </div>
+                  )}
 
                   {/* Featured Hero Game */}
                   {GAMES_CATALOG.filter((g) => g.featured).map((g) => {
