@@ -180,9 +180,11 @@ function buildInitialRoom(code, uid, nickname, avatar = '') {
     createdAt: now,
     updatedAt: now,
     difficulty: 'easy',
+    creatorId: uid,
     hostId: uid,
     playerOrder: [uid],
     spectatorOrder: [],
+    kicked: {},
     players: {
       [uid]: {
         uid,
@@ -415,6 +417,58 @@ export async function setSpectatorMode(code, uid, wantSpectator) {
   });
 }
 
+export async function kickPlayer(code, requesterUid, targetUid) {
+  if (!code || !requesterUid || !targetUid || requesterUid === targetUid) return;
+  await updateRoomPublic(code, (current) => {
+    if (!current || !current.players?.[targetUid]) return current;
+    const ownerId = current.creatorId || current.hostId;
+    if (requesterUid !== ownerId) return current;
+
+    const targetName = current.players[targetUid]?.name || 'Player';
+    const hostName = current.players[requesterUid]?.name || 'Host';
+    const wasSeated = current.playerOrder.includes(targetUid);
+    const nextOrder = current.playerOrder.filter((id) => id !== targetUid);
+    const nextSpecs = current.spectatorOrder.filter((id) => id !== targetUid);
+    const nextPlayers = { ...(current.players || {}) };
+    delete nextPlayers[targetUid];
+    const nextActivity = { ...(current.activity || {}) };
+    delete nextActivity[targetUid];
+
+    const now = Date.now();
+    // If kicking a seated player during an active match, return safely to the Café Lounge
+    // so nobody gets stuck waiting on a removed player's turn.
+    const abortGame = Boolean(current.activeGame && wasSeated);
+    const chatMsg = abortGame
+      ? `${targetName} was removed from the table by ${hostName} — returned to the Café Lounge.`
+      : `${targetName} was removed from the table by ${hostName}.`;
+
+    const updated = {
+      ...current,
+      updatedAt: now,
+      playerOrder: nextOrder,
+      spectatorOrder: nextSpecs,
+      players: nextPlayers,
+      activity: nextActivity,
+      kicked: {
+        ...(current.kicked || {}),
+        [targetUid]: now,
+      },
+      ...(abortGame ? { activeGame: null, game: null, activity: {} } : {}),
+      chat: [
+        ...current.chat.slice(-55),
+        {
+          id: 'sys-' + now,
+          system: true,
+          text: chatMsg,
+          ts: now,
+        },
+      ],
+    };
+
+    return updated.activeGame ? updated : promoteSpectators(updated);
+  });
+}
+
 export async function leaveRoom(code, uid) {
   if (!code || !uid) return;
   await updateRoomPublic(code, (current) => {
@@ -484,11 +538,15 @@ function applyJoinToRoom(current, uid, rawName, avatar = '') {
         },
       ];
 
+  const nextKicked = { ...(current.kicked || {}) };
+  delete nextKicked[uid];
+
   return {
     ...current,
     updatedAt: now,
     playerOrder: nextOrder,
     spectatorOrder: nextSpecs,
+    kicked: nextKicked,
     players: {
       ...current.players,
       [uid]: {

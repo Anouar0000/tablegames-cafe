@@ -7,6 +7,7 @@ import {
   getSyncMode,
   initSession,
   joinRoom,
+  kickPlayer,
   leaveRoom,
   normalizeCode,
   promoteSpectators,
@@ -101,6 +102,7 @@ export default function App() {
 
   const [inspectedWord, setInspectedWord] = useState(null);
   const [copiedNotice, setCopiedNotice] = useState('');
+  const [confirmKickUid, setConfirmKickUid] = useState(null);
 
   const [inviteFromUrl, setInviteFromUrl] = useState(() => {
     const params = new URLSearchParams(window.location.search);
@@ -133,9 +135,14 @@ export default function App() {
     }
     const unsub = subscribeRoom(roomCode, (nextRoom) => {
       if (!nextRoom || !nextRoom.players?.[uid]) {
+        const wasKicked = Boolean(nextRoom?.kicked?.[uid]);
         setRoom(null);
         setRoomCode('');
         safeStorageRemove(sessionStorage, ACTIVE_ROOM_KEY);
+        window.history.replaceState({}, '', window.location.pathname);
+        if (wasKicked) {
+          setFormError('You were removed from the table by the room host.');
+        }
         return;
       }
       setRoom(nextRoom);
@@ -143,8 +150,17 @@ export default function App() {
     return unsub;
   }, [roomCode, uid]);
 
+  // Auto-reset 2-tap Kick confirmation after 4 seconds
+  useEffect(() => {
+    if (!confirmKickUid) return undefined;
+    const id = setTimeout(() => setConfirmKickUid(null), 4000);
+    return () => clearTimeout(id);
+  }, [confirmKickUid]);
+
   const myName = room?.players?.[uid]?.name || nickname || 'Player';
   const myAvatar = room?.players?.[uid]?.avatar || avatar || '';
+  const roomCreatorId = room ? room.creatorId || room.hostId : null;
+  const isRoomCreator = Boolean(room && uid && roomCreatorId === uid);
   const playersList = room ? room.playerOrder.map((id) => room.players[id]).filter(Boolean) : [];
   const spectatorsList = room
     ? (room.spectatorOrder || []).map((id) => room.players[id]).filter(Boolean)
@@ -297,6 +313,16 @@ export default function App() {
   const handleToggleSpectator = async (wantSpectator) => {
     if (!roomCode || !uid) return;
     await setSpectatorMode(roomCode, uid, wantSpectator);
+  };
+
+  const handleKickUser = async (targetUid) => {
+    if (!roomCode || !uid || !isRoomCreator || !targetUid || targetUid === uid) return;
+    if (confirmKickUid !== targetUid) {
+      setConfirmKickUid(targetUid);
+      return;
+    }
+    setConfirmKickUid(null);
+    await kickPlayer(roomCode, uid, targetUid);
   };
 
   const handleActivity = (label) => {
@@ -563,6 +589,11 @@ export default function App() {
                     <div className="seat-info">
                       <div className="seat-name">
                         {myName} <span className="seat-you-tag">You</span>
+                        {isRoomCreator && (
+                          <span className="seat-host-tag" title="Room Creator">
+                            👑 Host
+                          </span>
+                        )}
                       </div>
                       <div className="seat-activity">
                         <span className="live-pulse is-mine" />
@@ -583,12 +614,34 @@ export default function App() {
                       className="is-opp"
                     />
                     <div className="seat-info">
-                      <div className="seat-name">{opponent ? opponent.name : 'Open Seat'}</div>
+                      <div className="seat-name">
+                        {opponent ? opponent.name : 'Open Seat'}
+                        {opponent && opponent.uid === roomCreatorId && (
+                          <span className="seat-host-tag" title="Room Creator">
+                            👑 Host
+                          </span>
+                        )}
+                      </div>
                       <div className="seat-activity">
                         {opponent && <span className="live-pulse is-opp" />}
                         <span>{oppActivityText}</span>
                       </div>
                     </div>
+                    {isRoomCreator && opponent && (
+                      <button
+                        type="button"
+                        className={`seat-kick-btn ${confirmKickUid === opponent.uid ? 'is-confirm' : ''}`}
+                        onClick={() => handleKickUser(opponent.uid)}
+                        title={
+                          confirmKickUid === opponent.uid
+                            ? `Click again to remove ${opponent.name}`
+                            : `Kick ${opponent.name} from the table`
+                        }
+                        aria-label={`Kick ${opponent.name}`}
+                      >
+                        {confirmKickUid === opponent.uid ? 'Kick?' : '✕'}
+                      </button>
+                    )}
                   </div>
                 </div>
               ) : (
@@ -600,6 +653,7 @@ export default function App() {
                   ) : (
                     playersList.map((p, idx) => {
                       const isMe = p.uid === uid;
+                      const isCreatorSeat = p.uid === roomCreatorId;
                       const act =
                         room?.activity?.[p.uid]?.text || (room?.activeGame ? 'Playing' : 'In lobby');
                       return (
@@ -613,12 +667,32 @@ export default function App() {
                           <div className="seat-info">
                             <div className="seat-name">
                               {p.name} {isMe && <span className="seat-you-tag">You</span>}
+                              {isCreatorSeat && (
+                                <span className="seat-host-tag" title="Room Creator">
+                                  👑
+                                </span>
+                              )}
                             </div>
                             <div className="seat-activity">
                               <span className={`live-pulse ${isMe ? 'is-mine' : 'is-opp'}`} />
                               <span>{act}</span>
                             </div>
                           </div>
+                          {isRoomCreator && !isMe && (
+                            <button
+                              type="button"
+                              className={`seat-kick-btn ${confirmKickUid === p.uid ? 'is-confirm' : ''}`}
+                              onClick={() => handleKickUser(p.uid)}
+                              title={
+                                confirmKickUid === p.uid
+                                  ? `Click again to remove ${p.name}`
+                                  : `Kick ${p.name} from the table`
+                              }
+                              aria-label={`Kick ${p.name}`}
+                            >
+                              {confirmKickUid === p.uid ? 'Kick?' : '✕'}
+                            </button>
+                          )}
                         </div>
                       );
                     })
@@ -638,7 +712,23 @@ export default function App() {
                         >
                           {s.avatar && <PlayerLogoIcon logoId={s.avatar} size={13} />}
                           {s.name}
+                          {s.uid === roomCreatorId ? ' 👑' : ''}
                           {s.uid === uid ? ' (You)' : ''}
+                          {isRoomCreator && s.uid !== uid && (
+                            <button
+                              type="button"
+                              className={`spec-kick-btn ${confirmKickUid === s.uid ? 'is-confirm' : ''}`}
+                              onClick={() => handleKickUser(s.uid)}
+                              title={
+                                confirmKickUid === s.uid
+                                  ? `Click again to remove ${s.name}`
+                                  : `Kick ${s.name}`
+                              }
+                              aria-label={`Kick ${s.name}`}
+                            >
+                              {confirmKickUid === s.uid ? 'Kick?' : '✕'}
+                            </button>
+                          )}
                         </span>
                       ))}
                     </>
