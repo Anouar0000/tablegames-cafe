@@ -2,7 +2,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import { playChatPing } from '../lib/soundFx';
 import { PlayerLogoIcon } from './PlayerAvatar';
 
-export function ChatPanel({ messages, myUid, players = {}, onSend, onTypingChange, compact = false }) {
+export function ChatPanel({
+  messages,
+  myUid,
+  players = {},
+  onSend,
+  onTypingChange,
+  onClose,
+  compact = false,
+}) {
   const [draft, setDraft] = useState('');
   const listRef = useRef(null);
 
@@ -34,8 +42,21 @@ export function ChatPanel({ messages, myUid, players = {}, onSend, onTypingChang
   return (
     <aside className={`card chat-panel ${compact ? 'chat-compact' : ''}`}>
       <div className="chat-header">
-        <span className="chat-title">Room Chat</span>
-        <span className="muted-tiny">{messages.length} notes</span>
+        <div className="chat-header-left">
+          <span className="chat-title">Room Chat</span>
+          <span className="muted-tiny">{messages.length} notes</span>
+        </div>
+        {onClose && (
+          <button
+            type="button"
+            className="chat-hide-btn"
+            onClick={onClose}
+            title="Hide Room Chat"
+            aria-label="Hide Room Chat"
+          >
+            ✕
+          </button>
+        )}
       </div>
       <div className="chat-messages" ref={listRef}>
         {messages.map((msg) => {

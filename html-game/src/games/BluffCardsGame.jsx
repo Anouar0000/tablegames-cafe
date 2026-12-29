@@ -1,7 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BLUFF_CARDS, shuffleArray } from '../data/morePacks';
 import { mergeWordsIntoWordbook, promoteSpectators, updateRoomPublic } from '../lib/roomStore';
-import { BluffCardArt } from '../components/TabletopArt';
+import { BluffCardArt, LiarsCardArt } from '../components/TabletopArt';
+import { BluffCardsSpectator } from '../components/SpectatorStage';
+import { PokerTableStage } from '../components/PokerTableStage';
+import { PlayerAvatar } from '../components/PlayerAvatar';
 import { playCardFlip, playVictory } from '../lib/soundFx';
 
 const TARGET_TOKENS = 3;
@@ -68,6 +71,7 @@ function dealNewRound(playerOrder, scores, starterUid, roundNumber) {
     eliminatedInRound: [],
     protectedUids: [],
     peekInfo: null,
+    lastPlayed: null,
     roundWinnerId: null,
     roundReason: '',
     matchWinnerId: null,
@@ -95,6 +99,7 @@ export function BluffCardsGame({ room, uid, onInspectWord, onExitToLobby, onActi
 
   const playerOrder = room.playerOrder;
   const myName = room.players[uid]?.name || 'You';
+  const nameOf = (pid) => room.players[pid]?.name || 'Player';
   const myHand = normalizeList(game.hands?.[uid]);
   const deck = normalizeList(game.deck);
   const faceUpRemoved = normalizeList(game.faceUpRemoved);
@@ -105,6 +110,7 @@ export function BluffCardsGame({ room, uid, onInspectWord, onExitToLobby, onActi
   const elimSet = new Set(eliminatedInRound);
   const protSet = new Set(protectedUids);
   const amIAlive = !elimSet.has(uid);
+  const isDeadSpectating = !amIAlive && game.phase === 'playing';
   const isMyTurn = game.phase === 'playing' && game.turnUid === uid && amIAlive;
   const mustPlayNoble = myHand.includes(7) && (myHand.includes(5) || myHand.includes(6));
 
@@ -350,6 +356,7 @@ export function BluffCardsGame({ room, uid, onInspectWord, onExitToLobby, onActi
             eliminatedInRound: curElim,
             protectedUids: [],
             peekInfo: null,
+            lastPlayed: { value: cardVal, by: uid },
             roundWinnerId,
             roundReason,
             matchWinnerId,
@@ -378,6 +385,7 @@ export function BluffCardsGame({ room, uid, onInspectWord, onExitToLobby, onActi
           eliminatedInRound: curElim,
           protectedUids: curProtected,
           peekInfo,
+          lastPlayed: { value: cardVal, by: uid },
           log: curLog.slice(-14),
         },
       };
@@ -458,77 +466,193 @@ export function BluffCardsGame({ room, uid, onInspectWord, onExitToLobby, onActi
         </div>
       )}
 
-      <div className="role-banner">
-        <span>
-          <strong>Deck Remaining:</strong> {deck.length} card{deck.length === 1 ? '' : 's'}
-        </span>
-        {faceUpRemoved.length > 0 && (
-          <span>
-            <strong>Removed Face-Up:</strong>{' '}
-            {faceUpRemoved.map((v) => `${cardInfo(v).name} (${v})`).join(', ')}
-          </span>
-        )}
-      </div>
-
-      {game.peekInfo && game.peekInfo.viewerUid === uid && game.phase === 'playing' && (
-        <div className="notice-strip is-accent">
-          <strong>Spy Peek (Private to you):</strong> {game.peekInfo.targetName} is holding{' '}
-          <strong>
-            {cardInfo(game.peekInfo.cardValue).name} ({game.peekInfo.cardValue})
-          </strong>
-          !
-        </div>
+      {/* ELIMINATED THIS ROUND: LIVE VISUAL SPECTATOR VIEW (STILL SEATED FOR NEXT ROUND) */}
+      {isDeadSpectating && (
+        <BluffCardsSpectator
+          room={room}
+          game={game}
+          playerOrder={playerOrder}
+          players={room.players || {}}
+          nameOf={nameOf}
+          currentUid={uid}
+          disableSounds
+          eliminatedView
+        />
       )}
 
-      {/* All Seated Players Table (2–4P) */}
-      <div className="bluff-table">
-        {playerOrder.map((pid) => {
-          const pName = room.players[pid]?.name || 'Player';
-          const isMe = pid === uid;
-          const isOut = elimSet.has(pid);
-          const isShielded = protSet.has(pid);
-          const isTurn = game.phase === 'playing' && game.turnUid === pid;
-          const pDiscards = normalizeList(game.discards?.[pid]);
-          const pTokens = game.scores?.[pid] || 0;
+      {/* HOLD'EM GREEN ROUND POKER TABLE: ROYAL COURT SEATS + CENTER DECK */}
+      {!isDeadSpectating && (
+        <PokerTableStage
+          playerOrder={playerOrder}
+          anchorUid={uid}
+          railLabel={`ROUND ${game.round} · FIRST TO ${TARGET_TOKENS} ★`}
+          className="is-bluff-table"
+          renderSeat={(pid, { origIdx, isAnchor }) => {
+            const pName = room.players[pid]?.name || 'Player';
+            const isOut = elimSet.has(pid);
+            const isShielded = protSet.has(pid);
+            const isTurn = game.phase === 'playing' && game.turnUid === pid;
+            const pDiscards = normalizeList(game.discards?.[pid]);
+            const pTokens = game.scores?.[pid] || 0;
+            const lastDiscard = pDiscards[pDiscards.length - 1];
 
-          return (
-            <div
-              key={pid}
-              className={`bluff-seat ${isOut ? 'is-eliminated' : ''} ${
-                isTurn ? 'is-active-turn' : ''
-              }`}
-            >
-              <div className="bluff-seat-head">
-                <strong>
-                  {pName}
-                  {isMe ? ' (You)' : ''}
-                </strong>
-                <div className="sub-actions">
-                  <span className="pill pill-warm">{pTokens} ★</span>
-                  {isOut && <span className="pill pill-danger">Out</span>}
-                  {!isOut && isShielded && <span className="pill pill-success">Shielded</span>}
+            return (
+              <div
+                className={`poker-seat-pod ${isOut ? 'is-eliminated' : ''} ${
+                  isTurn ? 'is-active-turn' : ''
+                } ${isAnchor ? 'is-me' : ''}`}
+              >
+                <div className="poker-seat-top">
+                  <PlayerAvatar
+                    name={pName}
+                    avatar={room.players?.[pid]?.avatar || ''}
+                    className={`poker-seat-avatar seat-tone-${origIdx % 8}`}
+                    iconSize={15}
+                  />
+                  <div className="poker-seat-meta">
+                    <div className="poker-seat-name">
+                      <span>{pName}</span>
+                      {isAnchor && <span className="poker-you-dot">You</span>}
+                    </div>
+                    <div className="poker-seat-sub">
+                      <span className="poker-stars">
+                        {'★'.repeat(Math.min(TARGET_TOKENS, pTokens))}
+                        {'☆'.repeat(Math.max(0, TARGET_TOKENS - pTokens))}
+                      </span>
+                      {isOut ? (
+                        <span className="poker-badge is-danger">Out</span>
+                      ) : isShielded ? (
+                        <span className="poker-badge is-safe">🛡</span>
+                      ) : isTurn ? (
+                        <span className="poker-badge is-turn">Turn</span>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+                {pDiscards.length > 0 && (
+                  <div className="poker-discard-line">
+                    Last: <strong>{cardInfo(lastDiscard).name} ({lastDiscard})</strong>
+                    {pDiscards.length > 1 ? ` · ${pDiscards.length} played` : ''}
+                  </div>
+                )}
+              </div>
+            );
+          }}
+        >
+          {game.phase === 'playing' ? (
+            <div className="ec-table-center is-on-felt">
+              <div className="ec-deck-box">
+                <div className="pile-deck-stack" aria-hidden="true">
+                  {deck.length > 0 ? (
+                    <>
+                      <span className="pile-stack-layer is-back" />
+                      <LiarsCardArt cardKey="BACK" />
+                      <span className="pile-count-badge">{deck.length}</span>
+                    </>
+                  ) : (
+                    <div className="pile-table-emblem">0</div>
+                  )}
+                </div>
+                <div className="ec-deck-info">
+                  <div className="display-title pile-title">Court Deck ({deck.length})</div>
+                  <p className="muted-tiny">
+                    {isMyTurn
+                      ? 'Your turn — play 1 card below!'
+                      : `Waiting for ${room.players[game.turnUid]?.name}…`}
+                  </p>
+                  {game.peekInfo && game.peekInfo.viewerUid === uid && (
+                    <div className="ec-known-bomb-badge">
+                      🔎 Spy: <strong>{game.peekInfo.targetName}</strong> holds{' '}
+                      <strong>
+                        {cardInfo(game.peekInfo.cardValue).name} ({game.peekInfo.cardValue})
+                      </strong>
+                    </div>
+                  )}
                 </div>
               </div>
-              <div className="muted-tiny">
-                Discarded:{' '}
-                {pDiscards.length > 0
-                  ? pDiscards.map((v) => `${cardInfo(v).name}(${v})`).join(', ')
-                  : 'None'}
+
+              {game.lastPlayed ? (
+                (() => {
+                  const lpInfo = cardInfo(game.lastPlayed.value);
+                  return (
+                    <div className="ec-discard-box">
+                      <span className="muted-tiny">
+                        Last Played · {nameOf(game.lastPlayed.by)}
+                      </span>
+                      <div className="play-card is-table-card">
+                        <div className="play-card-top">
+                          <span className="play-card-num">{lpInfo.value}</span>
+                        </div>
+                        <div className="play-card-art">
+                          <BluffCardArt value={lpInfo.value} />
+                        </div>
+                        <div className="display-title play-card-name">{lpInfo.name}</div>
+                        <p className="play-card-desc">{lpInfo.short}</p>
+                      </div>
+                    </div>
+                  );
+                })()
+              ) : faceUpRemoved.length > 0 ? (
+                <div className="ec-discard-box">
+                  <span className="muted-tiny">Set Aside Face-Up</span>
+                  <div className="poker-aside-chips">
+                    {faceUpRemoved.map((v, i) => (
+                      <span key={`${v}-${i}`} className="pill pill-soft">
+                        {cardInfo(v).name} ({v})
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <div className="poker-center-summary">
+              <span className="pill pill-warm">
+                {game.phase === 'finished'
+                  ? game.matchWinnerId === uid
+                    ? '👑 Match Winner!'
+                    : `👑 ${room.players[game.matchWinnerId]?.name} Won the Match!`
+                  : game.roundWinnerId === 'tie'
+                  ? '🤝 Round Tied'
+                  : game.roundWinnerId === uid
+                  ? '★ You Won the Round!'
+                  : `★ ${room.players[game.roundWinnerId]?.name} Won the Round`}
+              </span>
+              <p className="muted-tiny" style={{ margin: 0 }}>
+                {game.roundReason}
+              </p>
+              <div className="poker-reveal-hands">
+                {playerOrder.map((pid) => {
+                  const held = normalizeList(game.hands?.[pid])[0];
+                  const info = held ? cardInfo(held) : null;
+                  return (
+                    <span key={pid} className="poker-reveal-chip">
+                      <strong>{room.players[pid]?.name}:</strong>{' '}
+                      {info ? `${info.name} (${info.value})` : 'Out'}
+                    </span>
+                  );
+                })}
+              </div>
+              <div className="summary-actions" style={{ justifyContent: 'center' }}>
+                {game.phase === 'finished' ? (
+                  <button type="button" className="btn btn-primary" onClick={handlePlayAgain}>
+                    Play Again
+                  </button>
+                ) : (
+                  <button type="button" className="btn btn-primary" onClick={handleNextRound}>
+                    Deal Round {game.round + 1}
+                  </button>
+                )}
+                <button type="button" className="btn btn-secondary" onClick={onExitToLobby}>
+                  Café Lounge
+                </button>
               </div>
             </div>
-          );
-        })}
-      </div>
+          )}
+        </PokerTableStage>
+      )}
 
-      {game.phase === 'playing' && (
-        !amIAlive ? (
-          <div className="waiting-box">
-            <span className="pill pill-danger">Eliminated This Round</span>
-            <p className="muted-text">
-              Watching the remaining players finish Round {game.round}…
-            </p>
-          </div>
-        ) : (
+      {game.phase === 'playing' && !isDeadSpectating && (
           <>
             <div>
               <div className="trail-heading">
@@ -687,55 +811,11 @@ export function BluffCardsGame({ room, uid, onInspectWord, onExitToLobby, onActi
               </div>
             )}
           </>
-        )
       )}
 
-      {(game.phase === 'round_end' || game.phase === 'finished') && (
-        <div className="summary-box">
-          <span className="pill pill-warm">
-            {game.phase === 'finished'
-              ? game.matchWinnerId === uid
-                ? 'Match Winner!'
-                : `${room.players[game.matchWinnerId]?.name} Won the Match!`
-              : game.roundWinnerId === 'tie'
-              ? 'Round Tied'
-              : game.roundWinnerId === uid
-              ? 'You Won the Round!'
-              : `${room.players[game.roundWinnerId]?.name} Won the Round`}
-          </span>
-          <p className="muted-text">{game.roundReason}</p>
+      {/* Round end / finished summary now rendered inside the green poker table center */}
 
-          <div className="reveal-hands-row">
-            {playerOrder.map((pid) => {
-              const held = normalizeList(game.hands?.[pid])[0];
-              const info = held ? cardInfo(held) : null;
-              return (
-                <div key={pid} className="wordbook-item">
-                  <strong>{room.players[pid]?.name}:</strong>{' '}
-                  {info ? `${info.name} (${info.value})` : 'Eliminated'}
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="summary-actions">
-            {game.phase === 'finished' ? (
-              <button type="button" className="btn btn-primary" onClick={handlePlayAgain}>
-                Play Again
-              </button>
-            ) : (
-              <button type="button" className="btn btn-primary" onClick={handleNextRound}>
-                Deal Round {game.round + 1}
-              </button>
-            )}
-            <button type="button" className="btn btn-secondary" onClick={onExitToLobby}>
-              Café Lounge
-            </button>
-          </div>
-        </div>
-      )}
-
-      {log.length > 0 && (
+      {log.length > 0 && !isDeadSpectating && (
         <div className="trail-box">
           <div className="trail-heading">Round Log</div>
           <div className="compact-log">

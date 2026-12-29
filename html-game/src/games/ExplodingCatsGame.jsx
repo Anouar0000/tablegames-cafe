@@ -2,6 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { shuffleArray } from '../data/morePacks';
 import { promoteSpectators, updateRoomPublic } from '../lib/roomStore';
 import { ExplodingCatCardArt } from '../components/TabletopArt';
+import { ExplodingCatsSpectator } from '../components/SpectatorStage';
+import { PokerTableStage } from '../components/PokerTableStage';
+import { PlayerAvatar } from '../components/PlayerAvatar';
+import { EC_CARD_META } from '../data/explodingCatsMeta';
 import {
   playBomb,
   playCardFlip,
@@ -10,145 +14,9 @@ import {
   playVictory,
 } from '../lib/soundFx';
 
-const NOPE_WINDOW_MS = 5500;
+export { EC_CARD_META };
 
-export const EC_CARD_META = {
-  BOMB: {
-    name: 'Exploding Cat',
-    tag: 'DANGER',
-    mini: 'BOOM unless Defused',
-    tone: 'bomb',
-    sortRank: 0,
-    short: 'BOOM! Eliminates you immediately unless you hold a Defuse.',
-    kind: 'bomb',
-  },
-  DEFUSE: {
-    name: 'Defuse',
-    tag: 'AUTO-SAVE',
-    mini: 'Stops 1 Bomb',
-    tone: 'defuse',
-    sortRank: 1,
-    short: 'Saves you from an Exploding Cat & lets you secretly hide it back in the deck.',
-    kind: 'defuse',
-  },
-  NOPE: {
-    name: 'Nope!',
-    tag: 'COUNTER',
-    mini: 'Cancel / Yup!',
-    tone: 'nope',
-    sortRank: 2,
-    short: 'Cancel ANY action card or steal pair (or Nope a Nope to make a Yup!). Cannot stop Bombs or Defuse.',
-    kind: 'nope',
-  },
-  ATTACK: {
-    name: 'Attack 2×',
-    tag: 'ACTION',
-    mini: 'Next takes 2×',
-    tone: 'attack',
-    sortRank: 10,
-    short: 'End your turn without drawing and force the next player to take 2 turns (stackable!).',
-    kind: 'action',
-  },
-  SKIP: {
-    name: 'Skip',
-    tag: 'ACTION',
-    mini: 'Skip drawing',
-    tone: 'skip',
-    sortRank: 11,
-    short: 'End your turn right away without drawing a card.',
-    kind: 'action',
-  },
-  REVERSE: {
-    name: 'Reverse',
-    tag: 'ACTION',
-    mini: 'Flip & skip',
-    tone: 'reverse',
-    sortRank: 12,
-    short: 'Flip turn direction & end your turn without drawing.',
-    kind: 'action',
-  },
-  SEE_FUTURE: {
-    name: 'See Future',
-    tag: 'ACTION',
-    mini: 'Peek top 3',
-    tone: 'future',
-    sortRank: 13,
-    short: 'Privately peek at the top 3 cards of the draw deck.',
-    kind: 'action',
-  },
-  SHUFFLE: {
-    name: 'Shuffle',
-    tag: 'ACTION',
-    mini: 'Mix the deck',
-    tone: 'shuffle',
-    sortRank: 14,
-    short: 'Thoroughly shuffle the draw deck.',
-    kind: 'action',
-  },
-  DRAW_BOTTOM: {
-    name: 'Draw Bottom',
-    tag: 'ACTION',
-    mini: 'Draw last card',
-    tone: 'bottom',
-    sortRank: 15,
-    short: 'End your turn by drawing the very bottom card of the deck instead of the top.',
-    kind: 'action',
-  },
-  FAVOR: {
-    name: 'Favor',
-    tag: 'ACTION',
-    mini: 'Demand 1 card',
-    tone: 'favor',
-    sortRank: 16,
-    short: 'Force any player to give you 1 card of their choice from their hand.',
-    kind: 'action',
-  },
-  CAT_BARISTA: {
-    name: 'Espresso Seal',
-    tag: '2× PAIR',
-    mini: '2× Steal card',
-    tone: 'cat',
-    sortRank: 30,
-    short: 'Play 2 matching Espresso Seal cards to steal a random card from any player!',
-    kind: 'cat',
-  },
-  CAT_CROISSANT: {
-    name: 'Croissant Seal',
-    tag: '2× PAIR',
-    mini: '2× Steal card',
-    tone: 'cat',
-    sortRank: 31,
-    short: 'Play 2 matching Croissant Seal cards to steal a random card from any player!',
-    kind: 'cat',
-  },
-  CAT_WIZARD: {
-    name: 'Arcana Seal',
-    tag: '2× PAIR',
-    mini: '2× Steal card',
-    tone: 'cat',
-    sortRank: 32,
-    short: 'Play 2 matching Arcana Seal cards to steal a random card from any player!',
-    kind: 'cat',
-  },
-  CAT_NAP: {
-    name: 'Teacup Seal',
-    tag: '2× PAIR',
-    mini: '2× Steal card',
-    tone: 'cat',
-    sortRank: 33,
-    short: 'Play 2 matching Teacup Seal cards to steal a random card from any player!',
-    kind: 'cat',
-  },
-  CAT_MATCHA: {
-    name: 'Matcha Seal',
-    tag: '2× PAIR',
-    mini: '2× Steal card',
-    tone: 'cat',
-    sortRank: 34,
-    short: '6–8P bonus seal! Play 2 matching Matcha Seal cards to steal a random card from any player!',
-    kind: 'cat',
-  },
-};
+const NOPE_WINDOW_MS = 5500;
 
 function normalizeList(val) {
   if (!val) return [];
@@ -613,6 +481,7 @@ export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onA
   const elimSet = new Set(eliminated);
   const alivePlayers = playerOrder.filter((pid) => !elimSet.has(pid));
   const amIAlive = !elimSet.has(uid);
+  const isDeadSpectating = !amIAlive && game.phase !== 'setup' && game.phase !== 'finished';
 
   const deck = normalizeList(game.deck);
   const discardPile = normalizeList(game.discardPile);
@@ -1180,205 +1049,303 @@ export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onA
         </div>
       )}
 
-      {/* ALL PLAYERS STATUS STRIP (2–8P) */}
-      {game.phase !== 'setup' && (
-      <div className="ec-seats-grid">
-        {playerOrder.map((pid) => {
-          const isOut = elimSet.has(pid);
-          const isTurn =
-            (game.phase === 'playing' && game.turnUid === pid) ||
-            (game.phase === 'nope_window' && pa?.by === pid) ||
-            (game.phase === 'defuse' && game.pendingDefuse?.uid === pid) ||
-            (game.phase === 'favor' && game.pendingFavor?.targetUid === pid);
-          const handLen = normalizeList(game.hands?.[pid]).length;
-          return (
-            <div
-              key={pid}
-              className={`ec-seat-card ${isOut ? 'is-eliminated' : ''} ${
-                isTurn ? 'is-active-turn' : ''
-              }`}
-            >
-              <div className="ec-seat-top">
-                <strong>
-                  {nameOf(pid)}
-                  {pid === uid ? ' (You)' : ''}
-                </strong>
-                {isOut ? (
-                  <span className="pill pill-danger">💥 Out</span>
-                ) : isTurn && (game.turnsRemaining || 1) > 1 ? (
-                  <span className="pill pill-accent">{game.turnsRemaining}× Turns</span>
-                ) : isTurn ? (
-                  <span className="pill pill-warm">Turn</span>
-                ) : null}
-              </div>
-              <span className="muted-tiny">
-                {isOut ? 'Exploded' : `${handLen} card${handLen === 1 ? '' : 's'} in hand`}
-              </span>
-            </div>
-          );
-        })}
-      </div>
+      {/* ELIMINATED PLAYER: LIVE VISUAL SPECTATOR VIEW (STILL SEATED FOR NEXT MATCH) */}
+      {isDeadSpectating && (
+        <ExplodingCatsSpectator
+          room={room}
+          game={game}
+          playerOrder={playerOrder}
+          players={room.players || {}}
+          nameOf={nameOf}
+          currentUid={uid}
+          disableSounds
+          eliminatedView
+        />
       )}
 
-      {/* CENTER TABLE: DRAW DECK + LAST DISCARD (+ Anchored Nope! & See Future Popups at Draw Deck Y) */}
-      {game.phase !== 'setup' && game.phase !== 'finished' && (
-        <div className="ec-table-wrap">
-          <div className="ec-table-center">
-            <div className="ec-deck-box">
-              <div className="pile-deck-stack" aria-hidden="true">
-                <span className="pile-stack-layer is-back" />
-                <span className="pile-stack-layer is-mid" />
-                <ExplodingCatCardArt type="BACK" />
-                <span className="pile-count-badge">{deck.length}</span>
-              </div>
-              <div className="ec-deck-info">
-                <div className="display-title pile-title">Draw Deck ({deck.length})</div>
-                <p className="muted-tiny">
-                  {bombsInDeck} Exploding Cat{bombsInDeck === 1 ? '' : 's'} left in the deck
-                </p>
-                {lastPlacedBombNotice && (
-                  <div
-                    className={`ec-known-bomb-badge ${
-                      lastPlacedBombNotice.isTop ? 'is-top-danger' : ''
-                    }`}
-                  >
-                    💣 {nameOf(lastPlacedBombNotice.by)} placed the Bomb at{' '}
-                    <strong>{lastPlacedBombNotice.slotText}</strong>
+      {/* HOLD'EM GREEN ROUND POKER TABLE: SEATS AROUND THE RAIL + CENTER DECK & POPUPS */}
+      {game.phase !== 'setup' && !isDeadSpectating && (
+        <PokerTableStage
+          playerOrder={playerOrder}
+          anchorUid={uid}
+          railLabel={game.direction >= 0 ? '↻ CLOCKWISE' : '↺ REVERSED'}
+          className="is-ec-table"
+          renderSeat={(pid, { origIdx, isAnchor }) => {
+            const isOut = elimSet.has(pid);
+            const isTurn =
+              (game.phase === 'playing' && game.turnUid === pid) ||
+              (game.phase === 'nope_window' && pa?.by === pid) ||
+              (game.phase === 'defuse' && game.pendingDefuse?.uid === pid) ||
+              (game.phase === 'favor' && game.pendingFavor?.targetUid === pid);
+            const handLen = normalizeList(game.hands?.[pid]).length;
+            const fanCount = Math.min(handLen, 5);
+            return (
+              <div
+                className={`poker-seat-pod ${isOut ? 'is-eliminated' : ''} ${
+                  isTurn ? 'is-active-turn' : ''
+                } ${isAnchor ? 'is-me' : ''}`}
+              >
+                <div className="poker-seat-top">
+                  <PlayerAvatar
+                    name={nameOf(pid)}
+                    avatar={room.players?.[pid]?.avatar || ''}
+                    className={`poker-seat-avatar seat-tone-${origIdx % 8}`}
+                    iconSize={15}
+                  />
+                  <div className="poker-seat-meta">
+                    <div className="poker-seat-name">
+                      <span>{nameOf(pid)}</span>
+                      {isAnchor && <span className="poker-you-dot">You</span>}
+                    </div>
+                    <div className="poker-seat-sub">
+                      {isOut ? (
+                        <span className="poker-badge is-danger">💥 Out</span>
+                      ) : isTurn && (game.turnsRemaining || 1) > 1 ? (
+                        <span className="poker-badge is-attack">⚡ {game.turnsRemaining}×</span>
+                      ) : isTurn ? (
+                        <span className="poker-badge is-turn">Turn</span>
+                      ) : (
+                        <span>
+                          {handLen} card{handLen === 1 ? '' : 's'}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                {!isOut && !isAnchor && handLen > 0 && (
+                  <div className="poker-mini-fan" aria-hidden="true">
+                    {Array.from({ length: fanCount }).map((_, i) => (
+                      <img
+                        key={i}
+                        src="/cards/ec/back.jpg"
+                        alt=""
+                        className="poker-mini-card"
+                        draggable={false}
+                      />
+                    ))}
+                    <span className="poker-mini-count">{handLen}</span>
                   </div>
                 )}
-                {isMyTurn && (
-                  <button type="button" className="btn btn-primary" onClick={handleDrawTop}>
-                    Draw Card to End Turn
-                    {(game.turnsRemaining || 1) > 1 ? ` (${game.turnsRemaining} left)` : ''}
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <div className="ec-discard-box">
-              <span className="muted-tiny">Last Played</span>
-              {topDiscard ? (
-                <div className="ec-discard-preview">
-                  <ExplodingCatCardArt type={topDiscard} />
-                  <strong>{EC_CARD_META[topDiscard]?.name || topDiscard}</strong>
-                </div>
-              ) : (
-                <span className="muted-tiny">No cards played yet</span>
-              )}
-            </div>
-          </div>
-
-          {/* FLOATING COMPACT NOPE! / YUP! POPUP (Centered on Draw Deck, no dark backdrop) */}
-          {game.phase === 'nope_window' && pa && (
-            <div
-              className={`ec-float-popup is-nope ${isActionCancelled ? 'is-cancelled' : ''}`}
-              role="dialog"
-              aria-label="Nope reaction window"
-            >
-              <div className="ec-float-head">
-                <span className={`pill ${isActionCancelled ? 'pill-danger' : 'pill-warm'}`}>
-                  {pa.nopeCount === 0
-                    ? '⏳ Chance to NOPE!'
-                    : isActionCancelled
-                    ? `🚫 NOPED ×${pa.nopeCount} — Cancelled!`
-                    : `✅ YUP! (×${pa.nopeCount}) — Back ON!`}
-                </span>
-                <span className="ec-float-timer-num">{Math.ceil(nopeMsLeft / 1000)}s</span>
-              </div>
-
-              <div className="ec-float-title">
-                <strong>{nameOf(pa.by)}</strong> played{' '}
-                <strong>
-                  {pa.isPair
-                    ? `2× ${EC_CARD_META[pa.cardType]?.name}`
-                    : EC_CARD_META[pa.cardType]?.name}
-                </strong>
-                {pa.targetUid ? ` → ${nameOf(pa.targetUid)}` : ''}
-              </div>
-
-              {pa.lastNoperUid && (
-                <div className="ec-float-sub">
-                  Last counter: <strong>{nameOf(pa.lastNoperUid)}</strong> played{' '}
-                  <strong>{isActionCancelled ? 'NOPE!' : 'YUP!'}</strong>
-                </div>
-              )}
-
-              <div className="ec-nope-timer-bar" aria-label="Nope countdown">
-                <div
-                  className="ec-nope-timer-fill"
-                  style={{ width: `${Math.min(100, (nopeMsLeft / NOPE_WINDOW_MS) * 100)}%` }}
-                />
-              </div>
-
-              <div className="ec-float-actions">
-                {canINopeNow && (
-                  <button type="button" className="btn btn-primary btn-sm" onClick={handlePlayNope}>
-                    {isActionCancelled
-                      ? `✅ Play YUP! (${myNopeCount})`
-                      : `🚫 Play NOPE! (${myNopeCount})`}
-                  </button>
-                )}
-                {amIAlive && !iPassedNope && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={handlePassNope}
-                  >
-                    {isActionCancelled ? 'Keep Cancelled ✓' : 'Allow ✓'}
-                  </button>
-                )}
-                {amIAlive && iPassedNope && (
-                  <span className="ec-float-sub">
-                    Ready ({paPassed.length}/{alivePlayers.length})
-                  </span>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* FLOATING COMPACT SEE-THE-FUTURE POPUP (Centered on Draw Deck, no dark backdrop) */}
-          {(() => {
-            if (!game.peekInfo || game.peekInfo.viewerUid !== uid || game.phase !== 'playing') {
-              return null;
-            }
-            const peekCards = normalizeList(game.peekInfo.cards);
-            const peekSig = `${game.matchId}-${deck.length}-${peekCards.join(',')}`;
-            if (peekDismissedSig === peekSig) return null;
-            return (
-              <div className="ec-float-popup is-future" role="dialog" aria-label="See the Future peek">
-                <div className="ec-float-head">
-                  <span className="pill pill-warm">🔮 See the Future (Only You)</span>
-                  <button
-                    type="button"
-                    className="ec-menu-x"
-                    onClick={() => setPeekDismissedSig(peekSig)}
-                    aria-label="Hide peek popup"
-                  >
-                    ✕
-                  </button>
-                </div>
-                <div className="ec-float-peek-row">
-                  {peekCards.map((c, idx) => (
-                    <div
-                      key={`${c}-${idx}`}
-                      className={`ec-float-peek-card ${c === 'BOMB' ? 'is-bomb' : ''}`}
-                    >
-                      <span className="ec-float-peek-rank">
-                        {idx === 0 ? '#1 Next' : `#${idx + 1}`}
-                      </span>
-                      <ExplodingCatCardArt type={c} />
-                      <strong>{EC_CARD_META[c]?.name || c}</strong>
-                    </div>
-                  ))}
-                </div>
               </div>
             );
-          })()}
-        </div>
+          }}
+        >
+          {game.phase === 'finished' ? (
+            <div className="poker-center-summary">
+              <span className="pill pill-warm">👑 Last Cat Standing!</span>
+              <h3 className="display-title summary-score">
+                {game.winnerId === uid ? 'You Win Exploding Cats!' : `${nameOf(game.winnerId)} Wins!`}
+              </h3>
+              <div className="summary-actions" style={{ justifyContent: 'center' }}>
+                <button type="button" className="btn btn-primary" onClick={handlePlayAgain}>
+                  Play Again
+                </button>
+                <button type="button" className="btn btn-secondary" onClick={onExitToLobby}>
+                  Café Lounge
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="ec-table-wrap is-on-felt">
+              <div className="ec-table-center is-on-felt">
+                <div className="ec-deck-box">
+                  <div className="pile-deck-stack" aria-hidden="true">
+                    <span className="pile-stack-layer is-back" />
+                    <span className="pile-stack-layer is-mid" />
+                    <ExplodingCatCardArt type="BACK" />
+                    <span className="pile-count-badge">{deck.length}</span>
+                  </div>
+                  <div className="ec-deck-info">
+                    <div className="display-title pile-title">Draw Deck ({deck.length})</div>
+                    <p className="muted-tiny">
+                      {bombsInDeck} Exploding Cat{bombsInDeck === 1 ? '' : 's'} left in deck
+                    </p>
+                    {lastPlacedBombNotice && (
+                      <div
+                        className={`ec-known-bomb-badge ${
+                          lastPlacedBombNotice.isTop ? 'is-top-danger' : ''
+                        }`}
+                      >
+                        💣 {nameOf(lastPlacedBombNotice.by)} placed Bomb at{' '}
+                        <strong>{lastPlacedBombNotice.slotText}</strong>
+                      </div>
+                    )}
+                    {isMyTurn && (
+                      <button type="button" className="btn btn-primary" onClick={handleDrawTop}>
+                        Draw Card to End Turn
+                        {(game.turnsRemaining || 1) > 1 ? ` (${game.turnsRemaining} left)` : ''}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="ec-discard-box">
+                  <span className="muted-tiny">Last Played</span>
+                  {topDiscard ? (
+                    (() => {
+                      const dMeta = EC_CARD_META[topDiscard] || {
+                        name: topDiscard,
+                        tag: 'CARD',
+                        mini: '',
+                        tone: 'action',
+                        kind: 'action',
+                      };
+                      return (
+                        <div
+                          className={`ec-discard-stack-wrap ${
+                            discardPile.length > 1 ? 'has-stack' : ''
+                          }`}
+                        >
+                          <div
+                            className={`ec-card is-table-card is-tone-${dMeta.tone} is-kind-${dMeta.kind}`}
+                          >
+                            <div className="ec-card-inner-frame">
+                              <div className="ec-card-top-bar">
+                                <span className="ec-card-crest" />
+                                <span className="ec-card-ribbon">{dMeta.tag}</span>
+                                <span className="ec-card-crest" />
+                              </div>
+                              <div className="ec-card-art-window">
+                                <ExplodingCatCardArt type={topDiscard} />
+                              </div>
+                              <div className="ec-card-nameplate">
+                                <span className="ec-card-name">{dMeta.name}</span>
+                              </div>
+                              <div className="ec-card-footer-box">
+                                <span className="ec-card-mini">{dMeta.mini}</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })()
+                  ) : (
+                    <span className="muted-tiny">No cards yet</span>
+                  )}
+                </div>
+              </div>
+
+              {/* FLOATING COMPACT NOPE! / YUP! POPUP (Centered on Draw Deck, no dark backdrop) */}
+              {game.phase === 'nope_window' && pa && (
+                <div
+                  className={`ec-float-popup is-nope ${isActionCancelled ? 'is-cancelled' : ''}`}
+                  role="dialog"
+                  aria-label="Nope reaction window"
+                >
+                  <div className="ec-float-head">
+                    <span className={`pill ${isActionCancelled ? 'pill-danger' : 'pill-warm'}`}>
+                      {pa.nopeCount === 0
+                        ? '⏳ Chance to NOPE!'
+                        : isActionCancelled
+                        ? `🚫 NOPED ×${pa.nopeCount} — Cancelled!`
+                        : `✅ YUP! (×${pa.nopeCount}) — Back ON!`}
+                    </span>
+                    <span className="ec-float-timer-num">{Math.ceil(nopeMsLeft / 1000)}s</span>
+                  </div>
+
+                  <div className="ec-float-title">
+                    <strong>{nameOf(pa.by)}</strong> played{' '}
+                    <strong>
+                      {pa.isPair
+                        ? `2× ${EC_CARD_META[pa.cardType]?.name}`
+                        : EC_CARD_META[pa.cardType]?.name}
+                    </strong>
+                    {pa.targetUid ? ` → ${nameOf(pa.targetUid)}` : ''}
+                  </div>
+
+                  {pa.lastNoperUid && (
+                    <div className="ec-float-sub">
+                      Last counter: <strong>{nameOf(pa.lastNoperUid)}</strong> played{' '}
+                      <strong>{isActionCancelled ? 'NOPE!' : 'YUP!'}</strong>
+                    </div>
+                  )}
+
+                  <div className="ec-nope-timer-bar" aria-label="Nope countdown">
+                    <div
+                      className="ec-nope-timer-fill"
+                      style={{ width: `${Math.min(100, (nopeMsLeft / NOPE_WINDOW_MS) * 100)}%` }}
+                    />
+                  </div>
+
+                  <div className="ec-float-actions">
+                    {canINopeNow && (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={handlePlayNope}
+                      >
+                        {isActionCancelled
+                          ? `✅ Play YUP! (${myNopeCount})`
+                          : `🚫 Play NOPE! (${myNopeCount})`}
+                      </button>
+                    )}
+                    {amIAlive && !iPassedNope && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={handlePassNope}
+                      >
+                        {isActionCancelled ? 'Keep Cancelled ✓' : 'Allow ✓'}
+                      </button>
+                    )}
+                    {amIAlive && iPassedNope && (
+                      <span className="ec-float-sub">
+                        Ready ({paPassed.length}/{alivePlayers.length})
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* FLOATING COMPACT SEE-THE-FUTURE POPUP (Centered on Draw Deck, no dark backdrop) */}
+              {(() => {
+                if (!game.peekInfo || game.peekInfo.viewerUid !== uid || game.phase !== 'playing') {
+                  return null;
+                }
+                const peekCards = normalizeList(game.peekInfo.cards);
+                const peekSig = `${game.matchId}-${deck.length}-${peekCards.join(',')}`;
+                if (peekDismissedSig === peekSig) return null;
+                return (
+                  <div
+                    className="ec-float-popup is-future"
+                    role="dialog"
+                    aria-label="See the Future peek"
+                  >
+                    <div className="ec-float-head">
+                      <span className="pill pill-warm">🔮 See the Future (Only You)</span>
+                      <button
+                        type="button"
+                        className="ec-menu-x"
+                        onClick={() => setPeekDismissedSig(peekSig)}
+                        aria-label="Hide peek popup"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                    <div className="ec-float-peek-row">
+                      {peekCards.map((c, idx) => (
+                        <div
+                          key={`${c}-${idx}`}
+                          className={`ec-float-peek-card ${c === 'BOMB' ? 'is-bomb' : ''}`}
+                        >
+                          <span className="ec-float-peek-rank">
+                            {idx === 0 ? '#1 Next' : `#${idx + 1}`}
+                          </span>
+                          <ExplodingCatCardArt type={c} />
+                          <strong>{EC_CARD_META[c]?.name || c}</strong>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
+        </PokerTableStage>
       )}
 
       {/* DEFUSE PLACEMENT PANEL */}
-      {game.phase === 'defuse' && (
+      {game.phase === 'defuse' && !isDeadSpectating && (
         <div className="reveal-panel">
           <div className="clue-spotlight">
             <span className="pill pill-success">🧶 DEFUSED!</span>
@@ -1466,7 +1433,7 @@ export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onA
       )}
 
       {/* FAVOR PROMPT */}
-      {game.phase === 'favor' && (
+      {game.phase === 'favor' && !isDeadSpectating && (
         <div className="reveal-panel">
           {isMyFavorToGive ? (
             <p className="action-prompt center-text">
@@ -1482,34 +1449,10 @@ export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onA
         </div>
       )}
 
-      {/* FINISHED SCOREBOARD */}
-      {game.phase === 'finished' && (
-        <div className="summary-box">
-          <span className="pill pill-warm">👑 Last Cat Standing!</span>
-          <h3 className="display-title summary-score">
-            {game.winnerId === uid ? 'You Win Exploding Cats!' : `${nameOf(game.winnerId)} Wins!`}
-          </h3>
-          <div className="summary-actions">
-            <button type="button" className="btn btn-primary" onClick={handlePlayAgain}>
-              Play Again
-            </button>
-            <button type="button" className="btn btn-secondary" onClick={onExitToLobby}>
-              Café Lounge
-            </button>
-          </div>
-        </div>
-      )}
+      {/* FINISHED SCOREBOARD (already rendered inside center of PokerTableStage when !isDeadSpectating) */}
 
       {/* PLAYER'S HAND */}
-      {game.phase !== 'setup' && game.phase !== 'finished' && (
-        !amIAlive ? (
-          <div className="waiting-box">
-            <span className="pill pill-danger">💥 You Exploded!</span>
-            <p className="muted-text">
-              Spectating the remaining {alivePlayers.length} survivors…
-            </p>
-          </div>
-        ) : (
+      {game.phase !== 'setup' && game.phase !== 'finished' && !isDeadSpectating && (
           <div className="stack-sm">
             <div className="secret-word-top">
               <span className="trail-heading">
@@ -1739,11 +1682,10 @@ export function ExplodingCatsGame({ room, uid, onInspectWord, onExitToLobby, onA
                 })}
             </div>
           </div>
-        )
       )}
 
       {/* GAME LOG */}
-      {log.length > 0 && (
+      {log.length > 0 && !isDeadSpectating && (
         <div className="trail-box">
           <div className="trail-heading">Table Log</div>
           <div className="compact-log">

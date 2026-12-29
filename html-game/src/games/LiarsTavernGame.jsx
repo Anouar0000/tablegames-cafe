@@ -2,6 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { mergeWordsIntoWordbook, promoteSpectators, updateRoomPublic } from '../lib/roomStore';
 import { pickFreshOne } from '../lib/freshPicker';
 import { LiarsCardArt, MysteryCupArt } from '../components/TabletopArt';
+import { LiarsCafeSpectator } from '../components/SpectatorStage';
+import { PokerTableStage } from '../components/PokerTableStage';
+import { PlayerAvatar } from '../components/PlayerAvatar';
 import { playBomb, playCardFlip, playDefuse, playNope, playVictory } from '../lib/soundFx';
 
 const TABLE_SUITS = ['KING', 'QUEEN', 'ACE'];
@@ -149,8 +152,10 @@ export function LiarsTavernGame({ room, uid, onExitToLobby, onActivity }) {
   const elimSet = new Set(eliminated);
   const alivePlayers = playerOrder.filter((pid) => !elimSet.has(pid));
   const amIAlive = !elimSet.has(uid);
+  const isDeadSpectating = !amIAlive && game.phase !== 'finished';
 
   const myName = room.players[uid]?.name || 'You';
+  const nameOf = (pid) => room.players[pid]?.name || 'Player';
   const myHand = normalizeList(game.hands?.[uid]);
   const myGoblet = game.goblets?.[uid] || { taken: 0, poisonAt: 0 };
   const log = normalizeList(game.log);
@@ -459,127 +464,276 @@ export function LiarsTavernGame({ room, uid, onExitToLobby, onActivity }) {
         </div>
       )}
 
-      {/* 6-Goblet Roulette Racks for All Seated Players (2–4P) */}
-      <div className="goblets-grid">
-        {playerOrder.map((pid) => {
-          const pName = room.players[pid]?.name || 'Player';
-          const isMe = pid === uid;
-          const isOut = elimSet.has(pid);
-          const gob = game.goblets?.[pid] || { taken: 0, poisonAt: 0 };
-          const remaining = Math.max(1, 6 - gob.taken);
-          const cardsLeft = normalizeList(game.hands?.[pid]).length;
-          const isCurrentTurn = game.phase === 'playing' && game.turnUid === pid;
+      {/* ELIMINATED PLAYER: LIVE VISUAL SPECTATOR VIEW (STILL SEATED FOR NEXT MATCH) */}
+      {isDeadSpectating && (
+        <LiarsCafeSpectator
+          room={room}
+          game={game}
+          playerOrder={playerOrder}
+          players={room.players || {}}
+          nameOf={nameOf}
+          currentUid={uid}
+          disableSounds
+          eliminatedView
+        />
+      )}
 
-          return (
-            <div
-              key={pid}
-              className={`goblet-seat ${isOut ? 'is-eliminated' : ''} ${
-                isCurrentTurn ? 'is-active-turn' : ''
-              }`}
-            >
-              <div className="secret-word-top">
-                <strong>
-                  {pName}
-                  {isMe ? ' (You)' : ''}
-                </strong>
-                {isOut ? (
-                  <span className="pill pill-danger">☠ Out</span>
-                ) : (
-                  <span className="muted-tiny">
-                    {cardsLeft} card{cardsLeft === 1 ? '' : 's'} · 1 in {remaining}
-                  </span>
-                )}
-              </div>
-              <div className="goblet-rack" aria-label={`${pName} cups`}>
-                {[0, 1, 2, 3, 4, 5].map((i) => {
-                  const isSipped = i < gob.taken;
-                  const isCursedSpot = isOut && i === gob.taken - 1;
-                  const cupState = isCursedSpot ? 'cursed' : isSipped ? 'safe' : 'full';
-                  return (
-                    <span
-                      key={i}
-                      className={`goblet-slot ${
-                        isCursedSpot ? 'is-poison' : isSipped ? 'is-safe-drunk' : 'is-full'
-                      }`}
-                    >
-                      <MysteryCupArt state={cupState} size={26} />
-                    </span>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      {/* HOLD'EM GREEN ROUND POKER TABLE: SEATS + 6-CUP RACKS + CENTER PILE */}
+      {!isDeadSpectating && (
+        <PokerTableStage
+          playerOrder={playerOrder}
+          anchorUid={uid}
+          railLabel={`${tableMeta.symbol} ${tableMeta.label.toUpperCase()}’S TABLE`}
+          className="is-liars-table"
+          renderSeat={(pid, { origIdx, isAnchor }) => {
+            const pName = room.players[pid]?.name || 'Player';
+            const isOut = elimSet.has(pid);
+            const gob = game.goblets?.[pid] || { taken: 0, poisonAt: 0 };
+            const remaining = Math.max(1, 6 - gob.taken);
+            const cardsLeft = normalizeList(game.hands?.[pid]).length;
+            const isCurrentTurn =
+              (game.phase === 'playing' && game.turnUid === pid) ||
+              (game.phase === 'drink' && game.callOutcome?.penalizedUid === pid);
 
-      {/* PLAYING PHASE */}
-      {game.phase === 'playing' && (
-        <>
-          <div className="tavern-pile-card">
-            <div className="pile-deck-stack" aria-hidden="true">
-              {game.pileCount > 0 ? (
-                <>
-                  <span className="pile-stack-layer is-back" />
-                  <span className="pile-stack-layer is-mid" />
-                  <LiarsCardArt cardKey="BACK" />
-                  <span className="pile-count-badge">{game.pileCount}</span>
-                </>
-              ) : (
-                <div className="pile-table-sigil">
-                  <LiarsCardArt cardKey={game.tableCard} />
+            return (
+              <div
+                className={`poker-seat-pod is-cups-pod ${isOut ? 'is-eliminated' : ''} ${
+                  isCurrentTurn ? 'is-active-turn' : ''
+                } ${isAnchor ? 'is-me' : ''}`}
+              >
+                <div className="poker-seat-top">
+                  <PlayerAvatar
+                    name={pName}
+                    avatar={room.players?.[pid]?.avatar || ''}
+                    className={`poker-seat-avatar seat-tone-${origIdx % 8}`}
+                    iconSize={15}
+                  />
+                  <div className="poker-seat-meta">
+                    <div className="poker-seat-name">
+                      <span>{pName}</span>
+                      {isAnchor && <span className="poker-you-dot">You</span>}
+                    </div>
+                    <div className="poker-seat-sub">
+                      {isOut ? (
+                        <span className="poker-badge is-danger">☠ Out</span>
+                      ) : game.phase === 'drink' && game.callOutcome?.penalizedUid === pid ? (
+                        <span className="poker-badge is-attack">☕ Sipping!</span>
+                      ) : isCurrentTurn ? (
+                        <span className="poker-badge is-turn">Turn · {cardsLeft}c</span>
+                      ) : (
+                        <span>
+                          {cardsLeft}c · 1/{remaining}
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 </div>
-              )}
-            </div>
-            <div className="pile-table-info">
-              <div className="display-title pile-title">{tableMeta.label}’s Table</div>
-              <p className="muted-text">
-                {game.lastPlay ? (
-                  <>
-                    <strong>{room.players[game.lastPlay.by]?.name}</strong> placed{' '}
-                    <strong>
-                      {game.lastPlay.count}{' '}
-                      {game.lastPlay.count === 1 ? tableMeta.label : tableMeta.plural}
-                    </strong>{' '}
-                    face-down ({game.pileCount} in pile) · Next:{' '}
-                    <strong>{room.players[game.turnUid]?.name}</strong>
-                  </>
-                ) : (
-                  <>
-                    No cards played yet —{' '}
-                    <strong>{room.players[game.turnUid]?.name}</strong> opens the table!
-                  </>
-                )}
-              </p>
-            </div>
-          </div>
-
-          {canCallLiar && (
-            <div className="liar-call-bar">
-              <div>
-                <strong>
-                  {mustCallLiar
-                    ? `Everyone else is out of cards — you must check ${room.players[game.lastPlay.by]?.name}’s play!`
-                    : `Think ${room.players[game.lastPlay.by]?.name} is bluffing?`}
-                </strong>
-                <p className="muted-tiny">
-                  Flip their {game.lastPlay.count} face-down card
-                  {game.lastPlay.count > 1 ? 's' : ''} right now.
-                </p>
+                <div className="poker-cup-rack" aria-label={`${pName} cups`}>
+                  {[0, 1, 2, 3, 4, 5].map((i) => {
+                    const isSipped = i < gob.taken;
+                    const isCursedSpot = isOut && i === gob.taken - 1;
+                    const cupState = isCursedSpot ? 'cursed' : isSipped ? 'safe' : 'full';
+                    return (
+                      <span
+                        key={i}
+                        className={`poker-cup-dot ${
+                          isCursedSpot ? 'is-poison' : isSipped ? 'is-safe' : 'is-full'
+                        }`}
+                      >
+                        <MysteryCupArt state={cupState} size={17} />
+                      </span>
+                    );
+                  })}
+                </div>
               </div>
-              <button type="button" className="btn btn-primary" onClick={handleCallLiar}>
-                CALL LIAR!
-              </button>
+            );
+          }}
+        >
+          {game.phase === 'playing' ? (
+            <div className="poker-liars-center">
+              <div className="tavern-pile-card is-on-felt">
+                {game.pileCount > 0 ? (
+                  <div className="pile-deck-stack" aria-hidden="true">
+                    <span className="pile-stack-layer is-back" />
+                    <span className="pile-stack-layer is-mid" />
+                    <LiarsCardArt cardKey="BACK" />
+                    <span className="pile-count-badge">{game.pileCount}</span>
+                  </div>
+                ) : (
+                  <div
+                    className="liar-card is-truth is-felt-mini is-table-sigil-card"
+                    aria-hidden="true"
+                  >
+                    <div className="liar-card-inner-frame">
+                      <div className="liar-card-top-bar">
+                        <span className="liar-card-badge">{tableMeta.badge}</span>
+                        <span className="liar-card-ribbon">TABLE</span>
+                      </div>
+                      <div className="liar-card-art-window">
+                        <LiarsCardArt cardKey={game.tableCard} />
+                      </div>
+                      <div className="liar-card-nameplate">
+                        <span className="liar-card-name">{tableMeta.label}</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+                <div className="pile-table-info">
+                  <div className="display-title pile-title">{tableMeta.label}’s Table</div>
+                  <p className="muted-text">
+                    {game.lastPlay ? (
+                      <>
+                        <strong>{room.players[game.lastPlay.by]?.name}</strong> claimed{' '}
+                        <strong>
+                          “{game.lastPlay.count}{' '}
+                          {game.lastPlay.count === 1 ? tableMeta.label : tableMeta.plural}!”
+                        </strong>{' '}
+                        ({game.pileCount} in pile)
+                      </>
+                    ) : (
+                      <>
+                        No cards yet — <strong>{room.players[game.turnUid]?.name}</strong> opens!
+                      </>
+                    )}
+                  </p>
+                  {canCallLiar && (
+                    <div className="poker-call-liar-row">
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={handleCallLiar}
+                      >
+                        🎭 CALL LIAR!
+                      </button>
+                      {mustCallLiar && (
+                        <span className="muted-tiny">Must check last play!</span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
-          )}
+          ) : (
+            game.callOutcome && (
+              <div className="poker-liars-reveal">
+                <span
+                  className={`pill ${game.callOutcome.wasLying ? 'pill-danger' : 'pill-success'}`}
+                >
+                  {game.callOutcome.wasLying ? '🎭 CAUGHT BLUFFING!' : '✓ ALL HONEST CARDS!'}
+                </span>
+                <div className="poker-reveal-sub">
+                  <strong>{room.players[game.callOutcome.accusedUid]?.name}</strong>’s cards flipped
+                </div>
+                <div className="flipped-cards-row is-compact-felt">
+                  {normalizeList(game.callOutcome.cards).map((c, idx) => {
+                    const meta = CARD_META[c] || CARD_META.KING;
+                    const isJoker = c === 'JOKER';
+                    const valid = c === game.tableCard || isJoker;
+                    return (
+                      <div
+                        key={`${c}-${idx}`}
+                        style={{ animationDelay: `${idx * 110}ms` }}
+                        className={`liar-card is-flipped is-felt-mini ${
+                          valid
+                            ? isJoker
+                              ? 'is-joker is-valid-flip'
+                              : 'is-truth is-valid-flip'
+                            : 'is-bluff is-lie-flip'
+                        }`}
+                      >
+                        <div className="liar-card-inner-frame">
+                          <div className="liar-card-top-bar">
+                            <span className="liar-card-badge">{meta.badge}</span>
+                            <span className="liar-card-ribbon">{valid ? '✓' : 'LIE!'}</span>
+                          </div>
+                          <div className="liar-card-art-window">
+                            <LiarsCardArt cardKey={c} />
+                          </div>
+                          <div className="liar-card-nameplate">
+                            <span className="liar-card-name">{meta.label}</span>
+                          </div>
+                          <div className="liar-card-footer-box">
+                            <span className="liar-card-mini">
+                              {isJoker ? 'Wild card' : valid ? 'Honest card' : 'Caught bluffing!'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
 
-          {!amIAlive ? (
-            <div className="waiting-box">
-              <span className="pill pill-danger">☠ You sipped the cursed espresso</span>
-              <p className="muted-text">
-                Spectating the remaining {alivePlayers.length} players at the table…
-              </p>
-            </div>
-          ) : myHand.length === 0 ? (
+                {game.phase === 'drink' && (
+                  <div className="poker-drink-cta">
+                    {game.callOutcome.penalizedUid === uid ? (
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={handleDrinkGoblet}
+                      >
+                        ☕ Sip Cup #{myGoblet.taken + 1} (1 in {Math.max(1, 6 - myGoblet.taken)})
+                      </button>
+                    ) : (
+                      <span className="muted-tiny">
+                        Waiting for{' '}
+                        <strong>{room.players[game.callOutcome.penalizedUid]?.name}</strong> to sip
+                        a cup…
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {game.phase === 'survived' && game.drinkOutcome && (
+                  <div className="poker-drink-cta">
+                    <span className="pill pill-success">
+                      🍯 {room.players[game.drinkOutcome.drinkerUid]?.name} Survived Cup #
+                      {game.drinkOutcome.drinksTaken}!
+                    </span>
+                    <button type="button" className="btn btn-primary btn-sm" onClick={handleNextRound}>
+                      Deal Round {game.round + 1}
+                    </button>
+                  </div>
+                )}
+
+                {game.phase === 'eliminated_continue' && game.drinkOutcome && (
+                  <div className="poker-drink-cta">
+                    <span className="pill pill-danger">
+                      ☠️ {room.players[game.drinkOutcome.drinkerUid]?.name} Hit Cursed Espresso!
+                    </span>
+                    <button type="button" className="btn btn-primary btn-sm" onClick={handleNextRound}>
+                      Deal Round {game.round + 1}
+                    </button>
+                  </div>
+                )}
+
+                {game.phase === 'finished' && (
+                  <div className="poker-center-summary">
+                    <span className="pill pill-warm">👑 Last Survivor!</span>
+                    <h3 className="display-title summary-score">
+                      {game.winnerId === uid
+                        ? 'You Win the Café!'
+                        : `${room.players[game.winnerId]?.name} Wins the Café!`}
+                    </h3>
+                    <div className="summary-actions" style={{ justifyContent: 'center' }}>
+                      <button type="button" className="btn btn-primary" onClick={handlePlayAgain}>
+                        Play Again
+                      </button>
+                      <button type="button" className="btn btn-secondary" onClick={onExitToLobby}>
+                        Café Lounge
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )
+          )}
+        </PokerTableStage>
+      )}
+
+      {/* PLAYER'S HAND BELOW THE TABLE */}
+      {game.phase === 'playing' && !isDeadSpectating && (
+        <>
+          {myHand.length === 0 ? (
             <div className="waiting-box">
               <span className="pill pill-success">Hand Empty!</span>
               <p className="muted-text">
@@ -672,134 +826,9 @@ export function LiarsTavernGame({ room, uid, onExitToLobby, onActivity }) {
         </>
       )}
 
-      {/* REVEAL + DRINK GOBLET PHASE */}
-      {(game.phase === 'drink' ||
-        game.phase === 'survived' ||
-        game.phase === 'eliminated_continue' ||
-        game.phase === 'finished') &&
-        game.callOutcome && (
-          <div className="reveal-panel">
-            <div className="clue-spotlight">
-              <span
-                className={`pill ${game.callOutcome.wasLying ? 'pill-danger' : 'pill-success'}`}
-              >
-                {game.callOutcome.wasLying ? 'CAUGHT BLUFFING!' : 'ALL HONEST CARDS!'}
-              </span>
-              <h3 className="display-title reveal-word">
-                {room.players[game.callOutcome.accusedUid]?.name}’s Cards Flipped:
-              </h3>
-            </div>
+      {/* REVEAL + DRINK GOBLET PHASE now rendered on the green poker table center */}
 
-            <div className="flipped-cards-row">
-              {normalizeList(game.callOutcome.cards).map((c, idx) => {
-                const meta = CARD_META[c] || CARD_META.KING;
-                const isJoker = c === 'JOKER';
-                const valid = c === game.tableCard || isJoker;
-                return (
-                  <div
-                    key={`${c}-${idx}`}
-                    style={{ animationDelay: `${idx * 110}ms` }}
-                    className={`liar-card is-flipped ${
-                      valid ? (isJoker ? 'is-joker is-valid-flip' : 'is-truth is-valid-flip') : 'is-bluff is-lie-flip'
-                    }`}
-                  >
-                    <div className="liar-card-inner-frame">
-                      <div className="liar-card-top-bar">
-                        <span className="liar-card-badge">{meta.badge}</span>
-                        <span className="liar-card-ribbon">{valid ? 'TRUTH ✓' : 'LIE! ✕'}</span>
-                      </div>
-                      <div className="liar-card-art-window">
-                        <LiarsCardArt cardKey={c} />
-                      </div>
-                      <div className="liar-card-nameplate">
-                        <span className="liar-card-name">{meta.label}</span>
-                      </div>
-                      <div className="liar-card-footer-box">
-                        <span className="liar-card-mini">
-                          {isJoker ? 'Wild card' : valid ? 'Honest card' : 'Caught bluffing!'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {game.phase === 'drink' && (
-              <div className="drink-prompt-box">
-                {game.callOutcome.penalizedUid === uid ? (
-                  <>
-                    <p className="action-prompt">
-                      You lost the call! Lift a mystery cup —{' '}
-                      <strong>1 in {Math.max(1, 6 - myGoblet.taken)}</strong> chance it’s the cursed
-                      espresso…
-                    </p>
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-lg"
-                      onClick={handleDrinkGoblet}
-                    >
-                      ☕ Sip Cup #{myGoblet.taken + 1}
-                    </button>
-                  </>
-                ) : (
-                  <p className="muted-text">
-                    Holding breath… waiting for{' '}
-                    <strong>{room.players[game.callOutcome.penalizedUid]?.name}</strong> to sip a
-                    mystery cup…
-                  </p>
-                )}
-              </div>
-            )}
-
-            {game.phase === 'survived' && game.drinkOutcome && (
-              <div className="drink-prompt-box">
-                <span className="pill pill-success">🍯 Safe Honey Tea — Survived!</span>
-                <p className="muted-text">
-                  <strong>{room.players[game.drinkOutcome.drinkerUid]?.name}</strong> survived
-                  Cup #{game.drinkOutcome.drinksTaken} of 6!
-                </p>
-                <button type="button" className="btn btn-primary" onClick={handleNextRound}>
-                  Deal Round {game.round + 1}
-                </button>
-              </div>
-            )}
-
-            {game.phase === 'eliminated_continue' && game.drinkOutcome && (
-              <div className="drink-prompt-box">
-                <span className="pill pill-danger">☠️ Cursed Espresso!</span>
-                <p className="muted-text">
-                  <strong>{room.players[game.drinkOutcome.drinkerUid]?.name}</strong> is out!{' '}
-                  <strong>{alivePlayers.length} players</strong> remain standing.
-                </p>
-                <button type="button" className="btn btn-primary" onClick={handleNextRound}>
-                  Deal Round {game.round + 1}
-                </button>
-              </div>
-            )}
-
-            {game.phase === 'finished' && (
-              <div className="summary-box">
-                <span className="pill pill-warm">👑 Last Survivor!</span>
-                <h3 className="display-title summary-score">
-                  {game.winnerId === uid
-                    ? 'You Win the Café!'
-                    : `${room.players[game.winnerId]?.name} Wins the Café!`}
-                </h3>
-                <div className="summary-actions">
-                  <button type="button" className="btn btn-primary" onClick={handlePlayAgain}>
-                    Play Again
-                  </button>
-                  <button type="button" className="btn btn-secondary" onClick={onExitToLobby}>
-                    Café Lounge
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-      {log.length > 0 && (
+      {log.length > 0 && !isDeadSpectating && (
         <div className="trail-box">
           <div className="trail-heading">Café Table Log</div>
           <div className="compact-log">

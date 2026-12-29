@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { GAMES_CATALOG } from './data/englishPacks';
 import {
   MAX_ROOM_PLAYERS,
@@ -46,6 +46,7 @@ import {
 } from './games/CafeEscapeGame';
 import {
   isSoundMuted,
+  playChatPing,
   subscribeSoundMute,
   toggleSoundMuted,
 } from './lib/soundFx';
@@ -53,6 +54,7 @@ import {
 const ACTIVE_ROOM_KEY = 'wordparlor_active_room';
 const SAVED_NAME_KEY = 'wordparlor_nickname';
 const SAVED_AVATAR_KEY = 'wordparlor_avatar';
+const CHAT_OPEN_KEY = 'tablegames_chat_open';
 const THEME_KEY = 'tablegames_theme';
 
 function safeStorageGet(storage, key, fallback = '') {
@@ -103,6 +105,11 @@ export default function App() {
   const [inspectedWord, setInspectedWord] = useState(null);
   const [copiedNotice, setCopiedNotice] = useState('');
   const [confirmKickUid, setConfirmKickUid] = useState(null);
+  const [chatOpen, setChatOpen] = useState(
+    () => safeStorageGet(localStorage, CHAT_OPEN_KEY, '0') === '1'
+  );
+  const [unreadChat, setUnreadChat] = useState(0);
+  const lastSeenChatIdRef = useRef('');
 
   const [inviteFromUrl, setInviteFromUrl] = useState(() => {
     const params = new URLSearchParams(window.location.search);
@@ -116,6 +123,36 @@ export default function App() {
   useEffect(() => {
     applyPaletteToDocument(palette);
   }, [palette]);
+
+  useEffect(() => {
+    safeStorageSet(localStorage, CHAT_OPEN_KEY, chatOpen ? '1' : '0');
+    if (chatOpen) setUnreadChat(0);
+  }, [chatOpen]);
+
+  // Track unread messages & audio ping when Room Chat is hidden
+  const roomChatList = room?.chat || [];
+  const latestChatMsg = roomChatList[roomChatList.length - 1] || null;
+  const latestChatId = latestChatMsg?.id || '';
+
+  useEffect(() => {
+    if (!room) {
+      lastSeenChatIdRef.current = '';
+      setUnreadChat(0);
+      return;
+    }
+    if (!latestChatId) return;
+    if (!lastSeenChatIdRef.current) {
+      lastSeenChatIdRef.current = latestChatId;
+      return;
+    }
+    if (latestChatId !== lastSeenChatIdRef.current) {
+      if (!chatOpen && latestChatMsg && !latestChatMsg.system && latestChatMsg.uid !== uid) {
+        setUnreadChat((c) => c + 1);
+        playChatPing();
+      }
+      lastSeenChatIdRef.current = latestChatId;
+    }
+  }, [room, latestChatId, latestChatMsg, chatOpen, uid]);
 
   useEffect(() => {
     initSession()
@@ -405,6 +442,22 @@ export default function App() {
           {room && (
             <button
               type="button"
+              className={`topbar-chat-btn ${chatOpen ? 'is-open' : ''}`}
+              onClick={() => setChatOpen((v) => !v)}
+              title={chatOpen ? 'Hide Room Chat' : 'Show Room Chat'}
+              aria-label={chatOpen ? 'Hide Room Chat' : 'Show Room Chat'}
+            >
+              <span aria-hidden="true">💬</span>
+              <span className="topbar-chat-label">Chat</span>
+              {!chatOpen && unreadChat > 0 && (
+                <span className="topbar-chat-badge">{unreadChat > 9 ? '9+' : unreadChat}</span>
+              )}
+            </button>
+          )}
+
+          {room && (
+            <button
+              type="button"
               className="btn btn-ghost btn-sm topbar-leave-btn"
               onClick={handleLeaveRoom}
             >
@@ -579,188 +632,298 @@ export default function App() {
             </div>
           </section>
         ) : (
-          <div className="room-table-layout">
+          <div className={`room-table-layout ${chatOpen ? '' : 'is-chat-hidden'}`}>
             <div className="room-main-col">
-              {/* Adaptive Live Tabletop Player Seats (2P side-by-side or 3–4P table row) */}
-              {playerCount <= 2 && !isSpectator ? (
-                <div className="presence-bar" aria-label="Players at the table">
-                  <div className="player-seat is-you">
-                    <PlayerAvatar name={myName} avatar={myAvatar} fallback="Y" />
-                    <div className="seat-info">
-                      <div className="seat-name">
-                        {myName} <span className="seat-you-tag">You</span>
-                        {isRoomCreator && (
-                          <span className="seat-host-tag" title="Room Creator">
-                            👑 Host
-                          </span>
+              {(() => {
+                const isInGame = Boolean(room.activeGame && room.game);
+                const rosterElement = isInGame ? (
+                  <div className="table-roster-bar is-docked" aria-label="Players at the table">
+                    <div className="roster-chips-row">
+                      {playersList.length === 0 ? (
+                        <span className="roster-empty-msg">No players seated yet</span>
+                      ) : (
+                        playersList.map((p, idx) => {
+                          const isMe = p.uid === uid;
+                          const isCreatorSeat = p.uid === roomCreatorId;
+                          const act =
+                            room?.activity?.[p.uid]?.text || 'Playing';
+                          return (
+                            <div
+                              key={p.uid}
+                              className={`roster-chip ${isMe ? 'is-me' : ''}`}
+                            >
+                              <PlayerAvatar
+                                name={p.name}
+                                avatar={p.avatar || ''}
+                                fallback="P"
+                                iconSize={14}
+                                className={`roster-avatar seat-tone-${idx % 8}`}
+                              />
+                              <div className="roster-chip-text">
+                                <div className="roster-chip-name">
+                                  <span>{p.name}</span>
+                                  {isMe && <span className="roster-tag is-you">You</span>}
+                                  {isCreatorSeat && (
+                                    <span className="roster-tag is-host" title="Room Creator">
+                                      👑
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="roster-chip-act">
+                                  <span className={`live-pulse ${isMe ? 'is-mine' : 'is-opp'}`} />
+                                  <span>{act}</span>
+                                </div>
+                              </div>
+                              {isRoomCreator && !isMe && (
+                                <button
+                                  type="button"
+                                  className={`seat-kick-btn roster-kick-btn ${
+                                    confirmKickUid === p.uid ? 'is-confirm' : ''
+                                  }`}
+                                  onClick={() => handleKickUser(p.uid)}
+                                  title={
+                                    confirmKickUid === p.uid
+                                      ? `Click again to remove ${p.name}`
+                                      : `Kick ${p.name} from the table`
+                                  }
+                                  aria-label={`Kick ${p.name}`}
+                                >
+                                  {confirmKickUid === p.uid ? 'Kick?' : '✕'}
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+
+                    {(spectatorsList.length > 0 || !isSpectator) && (
+                      <div className="roster-right-tools">
+                        {spectatorsList.length > 0 && (
+                          <div className="roster-spec-group" aria-label="Spectators watching">
+                            <span className="roster-spec-count" title="Spectators watching">
+                              👁 {spectatorsList.length}
+                            </span>
+                            {spectatorsList.map((s) => (
+                              <span
+                                key={s.uid}
+                                className={`roster-spec-chip ${s.uid === uid ? 'is-me' : ''}`}
+                              >
+                                {s.avatar && <PlayerLogoIcon logoId={s.avatar} size={12} />}
+                                {s.name}
+                                {s.uid === roomCreatorId ? ' 👑' : ''}
+                                {s.uid === uid ? ' (You)' : ''}
+                                {isRoomCreator && s.uid !== uid && (
+                                  <button
+                                    type="button"
+                                    className={`spec-kick-btn ${
+                                      confirmKickUid === s.uid ? 'is-confirm' : ''
+                                    }`}
+                                    onClick={() => handleKickUser(s.uid)}
+                                    title={
+                                      confirmKickUid === s.uid
+                                        ? `Click again to remove ${s.name}`
+                                        : `Kick ${s.name}`
+                                    }
+                                    aria-label={`Kick ${s.name}`}
+                                  >
+                                    {confirmKickUid === s.uid ? 'Kick?' : '✕'}
+                                  </button>
+                                )}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        {!isSpectator && (
+                          <button
+                            type="button"
+                            className={`roster-spectate-btn ${willSitOutNext ? 'is-queued' : ''}`}
+                            onClick={() => handleToggleSpectator(!willSitOutNext)}
+                            title="Switch to Spectator mode automatically once this game finishes"
+                          >
+                            {willSitOutNext ? '✓ Spectate Next (Cancel)' : '👁 Spectate Next'}
+                          </button>
                         )}
                       </div>
-                      <div className="seat-activity">
-                        <span className="live-pulse is-mine" />
-                        <span>{myActivityText}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="seats-divider" aria-hidden="true">
-                    ✦
-                  </div>
-
-                  <div className={`player-seat ${opponent ? 'is-opp' : 'is-waiting'}`}>
-                    <PlayerAvatar
-                      name={opponent ? opponent.name : ''}
-                      avatar={opponent?.avatar || ''}
-                      fallback="?"
-                      className="is-opp"
-                    />
-                    <div className="seat-info">
-                      <div className="seat-name">
-                        {opponent ? opponent.name : 'Open Seat'}
-                        {opponent && opponent.uid === roomCreatorId && (
-                          <span className="seat-host-tag" title="Room Creator">
-                            👑 Host
-                          </span>
-                        )}
-                      </div>
-                      <div className="seat-activity">
-                        {opponent && <span className="live-pulse is-opp" />}
-                        <span>{oppActivityText}</span>
-                      </div>
-                    </div>
-                    {isRoomCreator && opponent && (
-                      <button
-                        type="button"
-                        className={`seat-kick-btn ${confirmKickUid === opponent.uid ? 'is-confirm' : ''}`}
-                        onClick={() => handleKickUser(opponent.uid)}
-                        title={
-                          confirmKickUid === opponent.uid
-                            ? `Click again to remove ${opponent.name}`
-                            : `Kick ${opponent.name} from the table`
-                        }
-                        aria-label={`Kick ${opponent.name}`}
-                      >
-                        {confirmKickUid === opponent.uid ? 'Kick?' : '✕'}
-                      </button>
                     )}
                   </div>
-                </div>
-              ) : (
-                <div className="presence-multi-bar" aria-label="Players at the table">
-                  {playersList.length === 0 ? (
-                    <div className="muted-tiny">
-                      No players seated yet — click <strong>Join Table</strong> below to take a seat.
-                    </div>
-                  ) : (
-                    playersList.map((p, idx) => {
-                      const isMe = p.uid === uid;
-                      const isCreatorSeat = p.uid === roomCreatorId;
-                      const act =
-                        room?.activity?.[p.uid]?.text || (room?.activeGame ? 'Playing' : 'In lobby');
-                      return (
-                        <div key={p.uid} className="multi-seat-chip">
-                          <PlayerAvatar
-                            name={p.name}
-                            avatar={p.avatar || ''}
-                            fallback="P"
-                            className={`seat-tone-${idx % 8}`}
-                          />
+                ) : (
+                  <div className="lobby-roster-card" aria-label="Players at the table">
+                    {playerCount <= 2 && !isSpectator ? (
+                      <div className="presence-bar is-embedded">
+                        <div className="player-seat is-you">
+                          <PlayerAvatar name={myName} avatar={myAvatar} fallback="Y" />
                           <div className="seat-info">
                             <div className="seat-name">
-                              {p.name} {isMe && <span className="seat-you-tag">You</span>}
-                              {isCreatorSeat && (
+                              {myName} <span className="seat-you-tag">You</span>
+                              {isRoomCreator && (
                                 <span className="seat-host-tag" title="Room Creator">
-                                  👑
+                                  👑 Host
                                 </span>
                               )}
                             </div>
                             <div className="seat-activity">
-                              <span className={`live-pulse ${isMe ? 'is-mine' : 'is-opp'}`} />
-                              <span>{act}</span>
+                              <span className="live-pulse is-mine" />
+                              <span>{myActivityText}</span>
                             </div>
                           </div>
-                          {isRoomCreator && !isMe && (
+                        </div>
+
+                        <div className="seats-divider" aria-hidden="true">
+                          ✦
+                        </div>
+
+                        <div className={`player-seat ${opponent ? 'is-opp' : 'is-waiting'}`}>
+                          <PlayerAvatar
+                            name={opponent ? opponent.name : ''}
+                            avatar={opponent?.avatar || ''}
+                            fallback="?"
+                            className="is-opp"
+                          />
+                          <div className="seat-info">
+                            <div className="seat-name">
+                              {opponent ? opponent.name : 'Open Seat'}
+                              {opponent && opponent.uid === roomCreatorId && (
+                                <span className="seat-host-tag" title="Room Creator">
+                                  👑 Host
+                                </span>
+                              )}
+                            </div>
+                            <div className="seat-activity">
+                              {opponent && <span className="live-pulse is-opp" />}
+                              <span>{oppActivityText}</span>
+                            </div>
+                          </div>
+                          {isRoomCreator && opponent && (
                             <button
                               type="button"
-                              className={`seat-kick-btn ${confirmKickUid === p.uid ? 'is-confirm' : ''}`}
-                              onClick={() => handleKickUser(p.uid)}
+                              className={`seat-kick-btn ${
+                                confirmKickUid === opponent.uid ? 'is-confirm' : ''
+                              }`}
+                              onClick={() => handleKickUser(opponent.uid)}
                               title={
-                                confirmKickUid === p.uid
-                                  ? `Click again to remove ${p.name}`
-                                  : `Kick ${p.name} from the table`
+                                confirmKickUid === opponent.uid
+                                  ? `Click again to remove ${opponent.name}`
+                                  : `Kick ${opponent.name} from the table`
                               }
-                              aria-label={`Kick ${p.name}`}
+                              aria-label={`Kick ${opponent.name}`}
                             >
-                              {confirmKickUid === p.uid ? 'Kick?' : '✕'}
+                              {confirmKickUid === opponent.uid ? 'Kick?' : '✕'}
                             </button>
                           )}
                         </div>
-                      );
-                    })
-                  )}
-                </div>
-              )}
+                      </div>
+                    ) : (
+                      <div className="presence-multi-bar is-embedded">
+                        {playersList.length === 0 ? (
+                          <div className="muted-tiny">
+                            No players seated yet — click <strong>Join Table</strong> below to take
+                            a seat.
+                          </div>
+                        ) : (
+                          playersList.map((p, idx) => {
+                            const isMe = p.uid === uid;
+                            const isCreatorSeat = p.uid === roomCreatorId;
+                            const act = room?.activity?.[p.uid]?.text || 'In lobby';
+                            return (
+                              <div key={p.uid} className="multi-seat-chip">
+                                <PlayerAvatar
+                                  name={p.name}
+                                  avatar={p.avatar || ''}
+                                  fallback="P"
+                                  className={`seat-tone-${idx % 8}`}
+                                />
+                                <div className="seat-info">
+                                  <div className="seat-name">
+                                    {p.name} {isMe && <span className="seat-you-tag">You</span>}
+                                    {isCreatorSeat && (
+                                      <span className="seat-host-tag" title="Room Creator">
+                                        👑
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="seat-activity">
+                                    <span className={`live-pulse ${isMe ? 'is-mine' : 'is-opp'}`} />
+                                    <span>{act}</span>
+                                  </div>
+                                </div>
+                                {isRoomCreator && !isMe && (
+                                  <button
+                                    type="button"
+                                    className={`seat-kick-btn ${
+                                      confirmKickUid === p.uid ? 'is-confirm' : ''
+                                    }`}
+                                    onClick={() => handleKickUser(p.uid)}
+                                    title={
+                                      confirmKickUid === p.uid
+                                        ? `Click again to remove ${p.name}`
+                                        : `Kick ${p.name} from the table`
+                                    }
+                                    aria-label={`Kick ${p.name}`}
+                                  >
+                                    {confirmKickUid === p.uid ? 'Kick?' : '✕'}
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                    )}
 
-              {(spectatorsList.length > 0 || (room.activeGame && !isSpectator)) && (
-                <div className="spectators-strip" aria-label="Spectators watching">
-                  {spectatorsList.length > 0 && (
-                    <>
-                      <span className="pill pill-soft">👁 Watching ({spectatorsList.length})</span>
-                      {spectatorsList.map((s) => (
-                        <span
-                          key={s.uid}
-                          className={`spectator-chip ${s.uid === uid ? 'is-me' : ''}`}
-                        >
-                          {s.avatar && <PlayerLogoIcon logoId={s.avatar} size={13} />}
-                          {s.name}
-                          {s.uid === roomCreatorId ? ' 👑' : ''}
-                          {s.uid === uid ? ' (You)' : ''}
-                          {isRoomCreator && s.uid !== uid && (
-                            <button
-                              type="button"
-                              className={`spec-kick-btn ${confirmKickUid === s.uid ? 'is-confirm' : ''}`}
-                              onClick={() => handleKickUser(s.uid)}
-                              title={
-                                confirmKickUid === s.uid
-                                  ? `Click again to remove ${s.name}`
-                                  : `Kick ${s.name}`
-                              }
-                              aria-label={`Kick ${s.name}`}
-                            >
-                              {confirmKickUid === s.uid ? 'Kick?' : '✕'}
-                            </button>
-                          )}
-                        </span>
-                      ))}
-                    </>
-                  )}
+                    {spectatorsList.length > 0 && (
+                      <div className="lobby-roster-spectators" aria-label="Spectators watching">
+                        <span className="pill pill-soft">👁 Watching ({spectatorsList.length})</span>
+                        {spectatorsList.map((s) => (
+                          <span
+                            key={s.uid}
+                            className={`spectator-chip ${s.uid === uid ? 'is-me' : ''}`}
+                          >
+                            {s.avatar && <PlayerLogoIcon logoId={s.avatar} size={13} />}
+                            {s.name}
+                            {s.uid === roomCreatorId ? ' 👑' : ''}
+                            {s.uid === uid ? ' (You)' : ''}
+                            {isRoomCreator && s.uid !== uid && (
+                              <button
+                                type="button"
+                                className={`spec-kick-btn ${
+                                  confirmKickUid === s.uid ? 'is-confirm' : ''
+                                }`}
+                                onClick={() => handleKickUser(s.uid)}
+                                title={
+                                  confirmKickUid === s.uid
+                                    ? `Click again to remove ${s.name}`
+                                    : `Kick ${s.name}`
+                                }
+                                aria-label={`Kick ${s.name}`}
+                              >
+                                {confirmKickUid === s.uid ? 'Kick?' : '✕'}
+                              </button>
+                            )}
+                          </span>
+                        ))}
 
-                  {room.activeGame && !isSpectator && (
-                    <button
-                      type="button"
-                      className={`btn btn-sm spectator-self-btn ${
-                        willSitOutNext ? 'btn-primary' : 'btn-ghost'
-                      }`}
-                      onClick={() => handleToggleSpectator(!willSitOutNext)}
-                      title="Switch to Spectator mode automatically once this game finishes"
-                    >
-                      {willSitOutNext ? '✓ Spectating Next Game (Cancel)' : '👁 Spectate Next Game'}
-                    </button>
-                  )}
+                        {isSpectator && (
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm spectator-self-btn"
+                            disabled={playerCount >= MAX_ROOM_PLAYERS}
+                            onClick={() => handleToggleSpectator(false)}
+                          >
+                            {playerCount >= MAX_ROOM_PLAYERS ? 'Table Full' : '🪑 Join Table'}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
 
-                  {!room.activeGame && isSpectator && (
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm spectator-self-btn"
-                      disabled={playerCount >= MAX_ROOM_PLAYERS}
-                      onClick={() => handleToggleSpectator(false)}
-                    >
-                      {playerCount >= MAX_ROOM_PLAYERS ? 'Table Full' : '🪑 Join Table'}
-                    </button>
-                  )}
-                </div>
-              )}
+                return (
+                  <div className={isInGame ? 'table-stage-dock' : 'table-lobby-dock'}>
+                    {rosterElement}
 
-              {isSpectator && room.activeGame && room.game ? (
+                    {isSpectator && room.activeGame && room.game ? (
                 <SpectatorStage
                   room={room}
                   uid={uid}
@@ -1027,20 +1190,26 @@ export default function App() {
                   </div>
                 </section>
               )}
+                  </div>
+                );
+              })()}
             </div>
 
-            {/* Always-available Room Chat Column */}
-            <div className="room-chat-col">
-              <ChatPanel
-                messages={room.chat}
-                myUid={uid}
-                players={room.players}
-                onSend={handleSendChat}
-                onTypingChange={(typing) => {
-                  if (typing) handleActivity('Typing in chat…');
-                }}
-              />
-            </div>
+            {/* Collapsible Room Chat Column */}
+            {chatOpen && (
+              <div className="room-chat-col">
+                <ChatPanel
+                  messages={room.chat}
+                  myUid={uid}
+                  players={room.players}
+                  onSend={handleSendChat}
+                  onClose={() => setChatOpen(false)}
+                  onTypingChange={(typing) => {
+                    if (typing) handleActivity('Typing in chat…');
+                  }}
+                />
+              </div>
+            )}
           </div>
         )}
       </main>
