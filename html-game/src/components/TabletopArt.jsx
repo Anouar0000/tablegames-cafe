@@ -122,6 +122,47 @@ export function GameEmblem({ gameId, size = 48 }) {
         </svg>
       );
 
+    case 'kuhhandel':
+      return (
+        <svg viewBox="0 0 64 64" width={size} height={size} className="game-emblem-svg" aria-hidden="true">
+          <rect x="3" y="3" width="58" height="58" rx="14" fill="#1b4730" stroke="#d9a64c" strokeWidth="2" />
+          {/* Ornate brass auction gavel + golden banknote */}
+          <rect x="11" y="38" width="24" height="14" rx="3" fill="#f7e8c4" stroke="#b98a3e" strokeWidth="1.5" />
+          <text x="16" y="49" fontSize="9.5" fontWeight="800" fill="#2d5a3b" fontFamily="serif">500</text>
+          <g transform="rotate(-32 38 26)">
+            <rect x="27" y="13" width="22" height="11" rx="3" fill="#c98e32" stroke="#66400e" strokeWidth="1.6" />
+            <rect x="35.5" y="24" width="5" height="22" rx="2.5" fill="#7d4a22" stroke="#45250c" strokeWidth="1.4" />
+          </g>
+          <circle cx="48" cy="46" r="7" fill="#d9a64c" stroke="#6e4710" strokeWidth="1.5" />
+          <text x="44.2" y="49.5" fontSize="10" fontWeight="800" fill="#241509" fontFamily="serif">★</text>
+        </svg>
+      );
+
+    case 'dominoes':
+      return (
+        <svg viewBox="0 0 64 64" width={size} height={size} className="game-emblem-svg" aria-hidden="true">
+          <rect x="3" y="3" width="58" height="58" rx="14" fill="#17442d" stroke="#d9a64c" strokeWidth="2" />
+          {/* Tilted antique-ivory Double-Six domino tile */}
+          <g transform="rotate(-14 32 32)">
+            <rect x="19" y="9" width="26" height="46" rx="5" fill="#fbf3df" stroke="#b98a3e" strokeWidth="2" />
+            <line x1="22" y1="32" x2="42" y2="32" stroke="#b98a3e" strokeWidth="2" strokeLinecap="round" />
+            {/* Top 6 pips */}
+            <circle cx="26" cy="15" r="2.2" fill="#231912" />
+            <circle cx="38" cy="15" r="2.2" fill="#231912" />
+            <circle cx="26" cy="21" r="2.2" fill="#231912" />
+            <circle cx="38" cy="21" r="2.2" fill="#231912" />
+            <circle cx="26" cy="27" r="2.2" fill="#231912" />
+            <circle cx="38" cy="27" r="2.2" fill="#231912" />
+            {/* Bottom 5 pips (crimson accent!) */}
+            <circle cx="26" cy="38" r="2.2" fill="#9b3333" />
+            <circle cx="38" cy="38" r="2.2" fill="#9b3333" />
+            <circle cx="32" cy="43.5" r="2.2" fill="#9b3333" />
+            <circle cx="26" cy="49" r="2.2" fill="#9b3333" />
+            <circle cx="38" cy="49" r="2.2" fill="#9b3333" />
+          </g>
+        </svg>
+      );
+
     case 'word-grid':
     default:
       return (

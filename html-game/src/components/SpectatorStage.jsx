@@ -5,6 +5,16 @@ import { BluffCardArt, ExplodingCatCardArt, LiarsCardArt, MysteryCupArt } from '
 import { PlayerAvatar } from './PlayerAvatar';
 import { PokerTableStage } from './PokerTableStage';
 import { EC_CARD_META } from '../data/explodingCatsMeta';
+import {
+  ANIMAL_BY_ID,
+  KUHHANDEL_ANIMALS,
+  computeKuhhandelScore,
+  sortMoney,
+  sumMoney,
+} from '../data/kuhhandelMeta';
+import { KuhhandelAnimalCard, MoneyBillCard } from '../games/KuhhandelGame';
+import { DominoSnakeBoard, DominoTile } from '../games/DominoesGame';
+import { DOMINO_TARGET_SCORE, getChainEnds, handPipTotal } from '../data/dominoesMeta';
 import { getEscapeMap } from '../data/escapeMaps';
 import { playBomb, playCardFlip, playDefuse, playNope, playVictory } from '../lib/soundFx';
 
@@ -1469,6 +1479,412 @@ export function BluffCardsSpectator({
   );
 }
 
+function KuhhandelSpectator({ room, game, playerOrder, players, nameOf }) {
+  const [peekMoney, setPeekMoney] = useState(false);
+
+  const deck = normalizeList(game.deck);
+  const log = normalizeList(game.log);
+  const animalsMap = game.animals || {};
+  const auction = game.auction || null;
+  const trade = game.trade || null;
+  const passedUids = normalizeList(auction?.passedUids);
+
+  const activeActorUid =
+    game.phase === 'auction' || game.phase === 'auction_decide'
+      ? auction?.auctioneerUid
+      : game.phase === 'auction_pay'
+      ? auction?.payerUid
+      : game.phase === 'trade_offer'
+      ? trade?.challengerUid
+      : game.phase === 'trade_respond'
+      ? trade?.targetUid
+      : game.turnUid;
+
+  const standings =
+    game.phase === 'finished'
+      ? [...playerOrder]
+          .map((pid) => ({ pid, name: nameOf(pid), ...computeKuhhandelScore(animalsMap[pid]) }))
+          .sort((a, b) => b.total - a.total)
+      : [];
+
+  return (
+    <div className="stack-md kh-spec-wrap">
+      <div className="ec-spec-toolbar">
+        <div className="ec-spec-pills">
+          <span className="pill pill-warm">🐄 {deck.length} Animals Left</span>
+          <span className="pill pill-soft">🫏 Donkeys: {game.donkeysRevealed || 0}/4</span>
+        </div>
+        <button
+          type="button"
+          className={`btn btn-sm ${peekMoney ? 'btn-primary' : 'btn-secondary'}`}
+          onClick={() => setPeekMoney((v) => !v)}
+          title="Toggle broadcaster view to inspect every player's cash & secret Cow Trade offers"
+        >
+          {peekMoney ? '🔒 Hide Cash & Bids' : '👁 Peek Cash & Bids'}
+        </button>
+      </div>
+
+      <PokerTableStage
+        playerOrder={playerOrder}
+        railLabel="🐄 KUHHANDEL · LIVE MARKET"
+        className="is-kh-table is-spec-table"
+        renderSeat={(pid, { origIdx }) => {
+          const isTurn = game.phase !== 'finished' && activeActorUid === pid;
+          const hand = sortMoney(normalizeList(game.moneyHands?.[pid]));
+          const pAnimals = animalsMap[pid] || {};
+          const ownedList = KUHHANDEL_ANIMALS.filter((a) => Number(pAnimals[a.id] || 0) > 0);
+          const isHigh = game.phase === 'auction' && auction?.highBidderUid === pid;
+          const hasPassed = game.phase === 'auction' && passedUids.includes(pid);
+          return (
+            <div className={`poker-seat-pod is-kh-pod ${isTurn ? 'is-active-turn' : ''}`}>
+              <div className="poker-seat-top">
+                <PlayerAvatar
+                  name={nameOf(pid)}
+                  avatar={players[pid]?.avatar || ''}
+                  className={`poker-seat-avatar seat-tone-${origIdx % 8}`}
+                  iconSize={15}
+                />
+                <div className="poker-seat-meta">
+                  <div className="poker-seat-name">
+                    <span>{nameOf(pid)}</span>
+                  </div>
+                  <div className="poker-seat-sub">
+                    {isHigh ? (
+                      <span className="poker-badge is-turn">Bid {auction.highBid}</span>
+                    ) : hasPassed ? (
+                      <span className="poker-badge is-danger">Pass</span>
+                    ) : peekMoney ? (
+                      <span className="poker-badge is-safe">💵 {sumMoney(hand)}</span>
+                    ) : (
+                      <span>💵 {hand.length} bills</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+              <div className="kh-seat-barn">
+                {ownedList.length === 0 ? (
+                  <span className="kh-seat-empty">No animals yet</span>
+                ) : (
+                  ownedList.map((a) => {
+                    const cnt = Number(pAnimals[a.id] || 0);
+                    return (
+                      <span
+                        key={a.id}
+                        className={`kh-seat-animal-chip ${cnt >= 4 ? 'is-quartet' : ''}`}
+                      >
+                        <span>{a.emoji}</span>
+                        <strong>{cnt >= 4 ? '★4' : `×${cnt}`}</strong>
+                      </span>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          );
+        }}
+      >
+        {game.phase === 'finished' ? (
+          <div className="poker-center-summary">
+            <span className="pill pill-warm">🏆 Final Market Scores</span>
+            <h3 className="display-title summary-score">
+              {normalizeList(game.winnerIds).map(nameOf).join(' & ')} Win!
+            </h3>
+            <div className="kh-scoreboard-list">
+              {standings.map((row, idx) => (
+                <div key={row.pid} className={`kh-score-row ${idx === 0 ? 'is-winner' : ''}`}>
+                  <strong>
+                    #{idx + 1} {row.name}
+                  </strong>
+                  <strong className="kh-score-total">{row.total} pts</strong>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : auction ? (
+          <div className="kh-felt-panel">
+            {game.donkeyNotice && (
+              <div className="kh-donkey-banner">
+                🫏 <strong>DONKEY PAYDAY #{game.donkeyNotice.count}!</strong> Everyone got +
+                {game.donkeyNotice.bonus}!
+              </div>
+            )}
+            <div className="kh-auction-stage">
+              <KuhhandelAnimalCard animalId={auction.animalId} compact />
+              <div className="kh-auction-body">
+                <span className="pill pill-warm">
+                  🔨 Auctioneer: {nameOf(auction.auctioneerUid)}
+                </span>
+                <div className="kh-high-bid-val">
+                  {auction.highBid > 0 ? (
+                    <>
+                      <strong>{auction.highBid}</strong>{' '}
+                      <span className="kh-high-bidder">by {nameOf(auction.highBidderUid)}</span>
+                    </>
+                  ) : (
+                    <span className="kh-no-bids">Open for bids…</span>
+                  )}
+                </div>
+                <span className="muted-tiny">
+                  {game.phase === 'auction_decide'
+                    ? `${nameOf(auction.auctioneerUid)} deciding Sell vs Buy-Out…`
+                    : game.phase === 'auction_pay'
+                    ? `${nameOf(auction.payerUid)} paying ${auction.highBid} to ${nameOf(
+                        auction.payeeUid
+                      )}…`
+                    : 'Live bidding in progress…'}
+                </span>
+              </div>
+            </div>
+          </div>
+        ) : trade ? (
+          <div className="kh-felt-panel">
+            <div className="kh-auction-stage">
+              <KuhhandelAnimalCard animalId={trade.animalId} count={trade.stakeCount} compact />
+              <div className="kh-auction-body">
+                <span className="pill pill-warm">
+                  🤝 Cow Trade ({trade.stakeCount === 2 ? '2-for-2!' : '1-for-1'})
+                </span>
+                <div className="display-title pile-title" style={{ fontSize: 16 }}>
+                  {nameOf(trade.challengerUid)} vs {nameOf(trade.targetUid)}
+                </div>
+                {peekMoney && trade.challengerOffer && (
+                  <span className="pill pill-accent">
+                    👁 Offer: {sumMoney(trade.challengerOffer)} (
+                    {normalizeList(trade.challengerOffer).join(' + ') || '0'})
+                  </span>
+                )}
+                {trade.resolution && (
+                  <span className="pill pill-success">
+                    Winner: {nameOf(trade.resolution.winnerUid)}!
+                    {peekMoney &&
+                      ` (${trade.resolution.challengerSum} vs ${trade.resolution.targetSum})`}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="kh-felt-panel">
+            <div className="display-title pile-title">{nameOf(game.turnUid)}’s Turn</div>
+            <p className="muted-tiny" style={{ margin: '4px 0 0' }}>
+              Deciding between Auctioning the next animal ({deck.length} left) or starting a Cow
+              Trade…
+            </p>
+          </div>
+        )}
+      </PokerTableStage>
+
+      {peekMoney && (
+        <div className="ec-spec-seats is-open-hands">
+          {playerOrder.map((pid, idx) => {
+            const hand = sortMoney(normalizeList(game.moneyHands?.[pid]));
+            return (
+              <div key={pid} className="ec-seat-card ec-spec-seat">
+                <div className="ec-spec-seat-head">
+                  <div className="ec-spec-seat-who">
+                    <PlayerAvatar
+                      name={nameOf(pid)}
+                      avatar={players[pid]?.avatar || ''}
+                      className={`seat-tone-${idx % 8}`}
+                      iconSize={16}
+                    />
+                    <strong>{nameOf(pid)}</strong>
+                  </div>
+                  <span className="pill pill-warm">Total: {sumMoney(hand)}</span>
+                </div>
+                <div className="kh-bills-row">
+                  {hand.length === 0 ? (
+                    <span className="muted-tiny">No banknotes</span>
+                  ) : (
+                    hand.map((v, i) => <MoneyBillCard key={`${v}-${i}`} value={v} mini />)
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {log.length > 0 && (
+        <div className="trail-box">
+          <div className="trail-heading">Market Ledger</div>
+          <div className="compact-log">
+            {log.slice(-6).map((line, i) => (
+              <div key={i} className="muted-tiny">
+                • {line}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DominoesSpectator({ game, playerOrder, players, nameOf }) {
+  const [peekHands, setPeekHands] = useState(false);
+
+  const boneyard = normalizeList(game.boneyard);
+  const chain = normalizeList(game.chain);
+  const log = normalizeList(game.log);
+  const ends = getChainEnds(chain);
+  const targetScore = game.targetScore || DOMINO_TARGET_SCORE;
+
+  return (
+    <div className="stack-md dom-spec-wrap">
+      <div className="ec-spec-toolbar">
+        <div className="ec-spec-pills">
+          <span className="pill pill-warm">
+            Round {game.round} · First to {targetScore}
+          </span>
+          <span className="pill pill-soft">🎲 Boneyard: {boneyard.length}</span>
+          {ends && (
+            <span className="pill pill-soft">
+              Ends: {ends.leftEnd} ↔ {ends.rightEnd}
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          className={`btn btn-sm ${peekHands ? 'btn-primary' : 'btn-secondary'}`}
+          onClick={() => setPeekHands((v) => !v)}
+          title="Toggle broadcaster view to see every player's dominoes"
+        >
+          {peekHands ? '🔒 Hide Dominoes' : '👁 Peek Dominoes'}
+        </button>
+      </div>
+
+      <PokerTableStage
+        playerOrder={playerOrder}
+        railLabel="🁣 DOUBLE-SIX DOMINOES"
+        className="is-dom-table is-spec-table"
+        renderSeat={(pid, { origIdx }) => {
+          const isTurn = game.phase === 'playing' && game.turnUid === pid;
+          const hand = normalizeList(game.hands?.[pid]);
+          const score = Number(game.scores?.[pid] || 0);
+          return (
+            <div className={`poker-seat-pod ${isTurn ? 'is-active-turn' : ''}`}>
+              <div className="poker-seat-top">
+                <PlayerAvatar
+                  name={nameOf(pid)}
+                  avatar={players[pid]?.avatar || ''}
+                  className={`poker-seat-avatar seat-tone-${origIdx % 8}`}
+                  iconSize={15}
+                />
+                <div className="poker-seat-meta">
+                  <div className="poker-seat-name">
+                    <span>{nameOf(pid)}</span>
+                  </div>
+                  <div className="poker-seat-sub">
+                    <span className="poker-stars">{score} pts</span>
+                    {isTurn ? (
+                      <span className="poker-badge is-turn">Turn</span>
+                    ) : (
+                      <span>· {hand.length} tiles</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+              {hand.length > 0 && (
+                <div className="dom-seat-backs" aria-hidden="true">
+                  {Array.from({ length: Math.min(hand.length, 7) }).map((_, i) => (
+                    <span key={i} className="dom-mini-back" />
+                  ))}
+                  {hand.length > 7 && <span className="poker-mini-count">+{hand.length - 7}</span>}
+                </div>
+              )}
+            </div>
+          );
+        }}
+      >
+        <div className="dom-felt-board is-full-felt">
+          <div className="dom-ends-bar">
+            {ends ? (
+              <>
+                <span className="dom-end-pill">
+                  ◀ Left End: <strong>{ends.leftEnd}</strong>
+                </span>
+                <span className="muted-tiny">
+                  {chain.length} played · Boneyard: <strong>{boneyard.length}</strong>
+                </span>
+                <span className="dom-end-pill">
+                  Right End: <strong>{ends.rightEnd}</strong> ▶
+                </span>
+              </>
+            ) : (
+              <span className="muted-tiny">
+                Waiting for <strong>{nameOf(game.turnUid)}</strong> to open the chain…
+              </span>
+            )}
+          </div>
+          <DominoSnakeBoard
+            chain={chain}
+            originIdx={
+              typeof game.originIdx === 'number' ? game.originIdx : Math.floor(chain.length / 2)
+            }
+            lastPlayedId={game.lastPlayedId}
+            ends={ends}
+            emptyMessage="No tiles played yet"
+          />
+          {(game.phase === 'round_end' || game.phase === 'finished') && (
+            <div className="dom-choice-bar">
+              <span>{game.roundReason}</span>
+            </div>
+          )}
+        </div>
+      </PokerTableStage>
+
+      {peekHands && (
+        <div className="ec-spec-seats is-open-hands">
+          {playerOrder.map((pid, idx) => {
+            const hand = normalizeList(game.hands?.[pid]);
+            return (
+              <div key={pid} className="ec-seat-card ec-spec-seat">
+                <div className="ec-spec-seat-head">
+                  <div className="ec-spec-seat-who">
+                    <PlayerAvatar
+                      name={nameOf(pid)}
+                      avatar={players[pid]?.avatar || ''}
+                      className={`seat-tone-${idx % 8}`}
+                      iconSize={16}
+                    />
+                    <strong>{nameOf(pid)}</strong>
+                  </div>
+                  <span className="pill pill-warm">
+                    {hand.length} tiles · {handPipTotal(hand)} pips
+                  </span>
+                </div>
+                <div className="dom-hand-row">
+                  {hand.length === 0 ? (
+                    <span className="muted-tiny">Empty hand!</span>
+                  ) : (
+                    hand.map((t) => (
+                      <DominoTile key={t.id} left={t.a} right={t.b} orientation="vertical" mini />
+                    ))
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {log.length > 0 && (
+        <div className="trail-box">
+          <div className="trail-heading">Domino Table Log</div>
+          <div className="compact-log">
+            {log.slice(-6).map((line, i) => (
+              <div key={i} className="muted-tiny">
+                • {line}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function GuessWhoSpectator({ room, game, playerOrder, players, nameOf }) {
   const [crossedKeys, setCrossedKeys] = useState([]);
 
@@ -2550,6 +2966,23 @@ export function SpectatorStage({ room, uid, onToggleSpectator }) {
       {game?.type === 'word-duel' && renderWordDuel()}
       {game?.type === 'guess-who' && renderGuessWho()}
       {game?.type === 'word-grid' && renderWordGrid()}
+      {game?.type === 'kuhhandel' && (
+        <KuhhandelSpectator
+          room={room}
+          game={game}
+          playerOrder={playerOrder}
+          players={players}
+          nameOf={nameOf}
+        />
+      )}
+      {game?.type === 'dominoes' && (
+        <DominoesSpectator
+          game={game}
+          playerOrder={playerOrder}
+          players={players}
+          nameOf={nameOf}
+        />
+      )}
     </section>
   );
 }

@@ -33,6 +33,30 @@ export const GAMES_CATALOG = [
       'Draw cards, play Skip, Attack, Reverse & See the Future, steal pairs, and pray you hold a Defuse when an Exploding Cat strikes!',
   },
   {
+    id: 'kuhhandel',
+    title: 'Kuhhandel',
+    badge: 'NEW · 2–5P Auction',
+    minPlayers: 2,
+    maxPlayers: 5,
+    players: '2–5 Players',
+    time: '10–15 min',
+    ready: true,
+    summary:
+      'Classic farmyard auction & secret-bid Cow Trade bluffing! Collect 4-of-a-kind animal quartets, trigger Donkey paydays, and bluff with 0-notes.',
+  },
+  {
+    id: 'dominoes',
+    title: 'Dominoes',
+    badge: 'NEW · 2–4P Classic',
+    minPlayers: 2,
+    maxPlayers: 4,
+    players: '2–4 Players',
+    time: '6–12 min',
+    ready: true,
+    summary:
+      'Classic Double-Six Dominoes on the green felt! Match open ends, draw from the Boneyard, lock the board, and race to 100 points.',
+  },
+  {
     id: 'cafe-escape',
     title: 'Escape Rooms',
     badge: 'NEW · 2P · 3 Maps',

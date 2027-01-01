@@ -45,6 +45,14 @@ import {
   createInitialCafeEscapeState,
 } from './games/CafeEscapeGame';
 import {
+  KuhhandelGame,
+  createInitialKuhhandelState,
+} from './games/KuhhandelGame';
+import {
+  DominoesGame,
+  createInitialDominoesState,
+} from './games/DominoesGame';
+import {
   isSoundMuted,
   playChatPing,
   subscribeSoundMute,
@@ -317,6 +325,10 @@ export default function App() {
         initialGame = createInitialExplodingCatsState(current.playerOrder);
       } else if (gameId === 'cafe-escape') {
         initialGame = createInitialCafeEscapeState(current.playerOrder);
+      } else if (gameId === 'kuhhandel') {
+        initialGame = createInitialKuhhandelState(current.playerOrder);
+      } else if (gameId === 'dominoes') {
+        initialGame = createInitialDominoesState(current.playerOrder);
       }
       if (!initialGame) return current;
       return {
@@ -619,6 +631,8 @@ export default function App() {
                     <span className="pill pill-soft">+7 Games</span>
                   </div>
                   <div className="showcase-game-chips">
+                    <span>Dominoes</span>
+                    <span>Kuhhandel</span>
                     <span>Taste Scale</span>
                     <span>Liar’s Café</span>
                     <span>Word Grid 2v2</span>
@@ -992,6 +1006,20 @@ export default function App() {
                 />
               ) : room.activeGame === 'cafe-escape' && room.game ? (
                 <CafeEscapeGame
+                  room={room}
+                  uid={uid}
+                  onExitToLobby={handleExitToLobby}
+                  onActivity={handleActivity}
+                />
+              ) : room.activeGame === 'kuhhandel' && room.game ? (
+                <KuhhandelGame
+                  room={room}
+                  uid={uid}
+                  onExitToLobby={handleExitToLobby}
+                  onActivity={handleActivity}
+                />
+              ) : room.activeGame === 'dominoes' && room.game ? (
+                <DominoesGame
                   room={room}
                   uid={uid}
                   onExitToLobby={handleExitToLobby}

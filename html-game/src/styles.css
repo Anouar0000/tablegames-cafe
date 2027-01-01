@@ -9986,3 +9986,983 @@ option {
     text-align: center;
   }
 }
+
+/* ==========================================================================
+   KUHHANDEL (COW TRADE) — VICTORIAN ANIMAL CARDS, BANKNOTES & MARKET FELT
+   ========================================================================== */
+.poker-seat-pod.is-kh-pod {
+  min-width: 146px;
+  max-width: 196px;
+}
+
+.kh-seat-barn {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding-top: 3px;
+  border-top: 1px solid rgba(255, 240, 208, 0.12);
+}
+
+.kh-seat-empty {
+  font-size: 10px;
+  color: rgba(244, 229, 200, 0.52);
+  font-style: italic;
+}
+
+.kh-seat-animal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(255, 244, 224, 0.1);
+  border: 1px solid rgba(236, 204, 128, 0.24);
+  font-size: 10.5px;
+  color: #f6ead4;
+}
+
+.kh-seat-animal-chip.is-quartet {
+  background: rgba(212, 158, 58, 0.3);
+  border-color: #f2c96b;
+  color: #fff3cf;
+}
+
+.kh-felt-panel {
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(8, 28, 18, 0.48);
+  border: 1px solid rgba(226, 189, 108, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.08), 0 8px 22px rgba(0, 0, 0, 0.28);
+  color: #f6ead4;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kh-felt-deck-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.kh-deck-back-face {
+  position: relative;
+  z-index: 2;
+  width: 56px;
+  height: 75px;
+  border-radius: 8px;
+  background: linear-gradient(155deg, #1b4e34 0%, #0d2b1c 100%);
+  border: 2px solid #d4a34c;
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.45);
+}
+
+.kh-felt-info {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.kh-action-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.kh-trade-picker {
+  padding-top: 10px;
+  border-top: 1px dashed rgba(236, 204, 128, 0.3);
+}
+
+.kh-trade-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 6px;
+}
+
+.kh-trade-opt-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(236, 204, 128, 0.36);
+  background: rgba(255, 246, 224, 0.08);
+  color: #fff3dc;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, transform 120ms ease;
+}
+
+.kh-trade-opt-btn:hover {
+  background: rgba(212, 158, 58, 0.24);
+  border-color: #f2c96b;
+  transform: translateY(-1px);
+}
+
+.kh-trade-opt-vs {
+  font-size: 11px;
+  color: rgba(244, 229, 200, 0.8);
+}
+
+.kh-donkey-banner {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(217, 160, 44, 0.32), rgba(182, 118, 22, 0.26));
+  border: 1px solid #f2c96b;
+  color: #fff5d6;
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.kh-auction-stage {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+
+.kh-auction-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  min-width: 0;
+}
+
+.kh-high-bid-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kh-high-bid-val {
+  font-size: 22px;
+  line-height: 1.1;
+  color: #ffe399;
+}
+
+.kh-high-bidder {
+  font-size: 13px;
+  color: #ebd9b8;
+  font-weight: 600;
+}
+
+.kh-no-bids {
+  font-size: 13px;
+  color: rgba(244, 229, 200, 0.78);
+}
+
+.kh-bid-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 100%;
+}
+
+.kh-quick-bids {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.kh-bid-bottom-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.kh-bid-input {
+  width: 96px;
+  padding: 6px 8px;
+  font-size: 13px;
+}
+
+.kh-pay-meter {
+  font-size: 13px;
+  color: #fff2d4;
+}
+
+.kh-overpay-tag {
+  margin-left: 6px;
+  font-size: 11px;
+  color: #ffb6a8;
+  font-weight: 700;
+}
+
+.kh-facedown-pile {
+  display: flex;
+  align-items: center;
+  padding-left: 4px;
+}
+
+.kh-facedown-bill {
+  width: 28px;
+  height: 40px;
+  border-radius: 5px;
+  background: linear-gradient(155deg, #2d2016 0%, #170f09 100%);
+  border: 1.5px solid #d4a34c;
+  color: #f5d27a;
+  font-weight: 800;
+  font-size: 14px;
+  display: grid;
+  place-items: center;
+  margin-left: -8px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+}
+
+.kh-facedown-bill:first-child {
+  margin-left: 0;
+}
+
+.kh-secret-reveal-box {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(255, 244, 224, 0.1);
+  border: 1px solid rgba(242, 201, 107, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kh-secret-reveal-nums {
+  display: flex;
+  gap: 14px;
+  font-size: 14px;
+  color: #ffe399;
+}
+
+/* Victorian Obsidian & Brass Kuhhandel Animal Card */
+.kh-animal-card {
+  width: 112px;
+  min-width: 112px;
+  padding: 5px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #171411 0%, #0d0b09 100%);
+  border: 1.5px solid #3c3022;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(214, 178, 102, 0.28);
+  color: #f6e7c6;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.kh-animal-card.is-compact {
+  width: 92px;
+  min-width: 92px;
+  padding: 4px;
+}
+
+.kh-card-inner {
+  display: flex;
+  flex-direction: column;
+  border-radius: 7px;
+  border: 1.5px solid #c9a252;
+  overflow: hidden;
+  background: #12100e;
+}
+
+.kh-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 7px;
+  border-bottom: 1px solid rgba(201, 162, 82, 0.5);
+  background: linear-gradient(180deg, #6e4e2a 0%, #4b3319 100%);
+}
+
+.kh-animal-card.is-tier-low .kh-card-top {
+  background: linear-gradient(180deg, #6e5232 0%, #4c361e 100%);
+}
+.kh-animal-card.is-tier-mid .kh-card-top {
+  background: linear-gradient(180deg, #256e57 0%, #164938 100%);
+}
+.kh-animal-card.is-tier-donkey .kh-card-top {
+  background: linear-gradient(180deg, #c78b20 0%, #8a5c0c 100%);
+}
+.kh-animal-card.is-tier-high .kh-card-top {
+  background: linear-gradient(180deg, #8e2d3b 0%, #5c1923 100%);
+}
+.kh-animal-card.is-tier-royal .kh-card-top {
+  background: linear-gradient(180deg, #a82328 0%, #681115 100%);
+}
+
+.kh-card-val {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 800;
+  color: #fff5db;
+}
+
+.kh-card-tag {
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: rgba(255, 245, 219, 0.9);
+}
+
+.kh-card-art {
+  position: relative;
+  height: 76px;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 45%, #2b221a 0%, #120e0a 100%);
+  border-bottom: 1px solid rgba(201, 162, 82, 0.4);
+}
+
+.kh-animal-card.is-compact .kh-card-art {
+  height: 58px;
+}
+
+.kh-card-emoji {
+  font-size: 42px;
+  line-height: 1;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.55));
+}
+
+.kh-animal-card.is-compact .kh-card-emoji {
+  font-size: 32px;
+}
+
+.kh-card-qty {
+  position: absolute;
+  bottom: 4px;
+  right: 5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(15, 11, 8, 0.86);
+  border: 1px solid #d4a34c;
+  font-size: 10px;
+  font-weight: 800;
+  color: #ffe399;
+}
+
+.kh-card-nameplate {
+  padding: 5px 6px;
+  text-align: center;
+  background: linear-gradient(180deg, #211c16 0%, #15120f 100%);
+}
+
+.kh-card-name {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  color: #f7e4b6;
+}
+
+/* Secret Banknote Hand */
+.kh-money-tray {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kh-bills-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.kh-bill {
+  position: relative;
+  width: 72px;
+  height: 92px;
+  border-radius: 10px;
+  border: 2px solid #b59457;
+  background: linear-gradient(160deg, #efe4ca 0%, #d8c39b 100%);
+  color: #2c1e12;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.28), inset 0 0 0 3px rgba(255, 250, 236, 0.45);
+  transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
+}
+
+.kh-bill:disabled {
+  cursor: default;
+  opacity: 0.92;
+}
+
+.kh-bill:not(:disabled):hover {
+  transform: translateY(-4px);
+  border-color: #f2c96b;
+}
+
+.kh-bill.is-selected {
+  transform: translateY(-8px);
+  border-color: #f5d27a;
+  box-shadow: 0 0 0 2.5px rgba(245, 210, 122, 0.72), 0 10px 20px rgba(0, 0, 0, 0.45);
+}
+
+.kh-bill.is-mini {
+  width: 50px;
+  height: 62px;
+  cursor: default;
+}
+
+.kh-bill.is-bill-0 {
+  background: linear-gradient(160deg, #4b4642 0%, #2d2926 100%);
+  border-color: #8f857c;
+  color: #f1e8dc;
+}
+.kh-bill.is-bill-10 {
+  background: linear-gradient(160deg, #d7e6d2 0%, #a9c7a0 100%);
+  border-color: #4f7d47;
+  color: #193516;
+}
+.kh-bill.is-bill-50 {
+  background: linear-gradient(160deg, #f5e1b8 0%, #dfc07f 100%);
+  border-color: #9e7322;
+  color: #3d2807;
+}
+.kh-bill.is-bill-100 {
+  background: linear-gradient(160deg, #cde3e6 0%, #8ebbc2 100%);
+  border-color: #2f6c75;
+  color: #11343a;
+}
+.kh-bill.is-bill-200 {
+  background: linear-gradient(160deg, #e5d2eb 0%, #bc99c9 100%);
+  border-color: #6f4282;
+  color: #2e133a;
+}
+.kh-bill.is-bill-500 {
+  background: linear-gradient(160deg, #fce28b 0%, #d49e2a 100%);
+  border-color: #875808;
+  color: #2b1803;
+}
+
+.kh-bill-corner {
+  position: absolute;
+  font-size: 10px;
+  font-weight: 800;
+  opacity: 0.78;
+}
+.kh-bill-corner.is-tl {
+  top: 5px;
+  left: 6px;
+}
+.kh-bill-corner.is-br {
+  bottom: 5px;
+  right: 6px;
+}
+
+.kh-bill-center {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.kh-bill.is-mini .kh-bill-center {
+  font-size: 15px;
+}
+
+.kh-bill-sub {
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  opacity: 0.75;
+  margin-top: 2px;
+}
+
+.kh-scoreboard-list {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kh-score-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(255, 244, 224, 0.08);
+  border: 1px solid rgba(236, 204, 128, 0.24);
+  text-align: left;
+}
+
+.kh-score-row.is-winner {
+  background: rgba(212, 158, 58, 0.24);
+  border-color: #f2c96b;
+}
+
+.kh-score-total {
+  font-family: var(--font-display);
+  font-size: 16px;
+  color: #ffe399;
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .kh-auction-stage {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+  }
+
+  .kh-auction-body {
+    align-items: center;
+  }
+
+  .kh-bill {
+    width: 60px;
+    height: 78px;
+  }
+
+  .kh-bill-center {
+    font-size: 18px;
+  }
+}
+
+/* ==========================================================================
+   CLASSIC DOUBLE-SIX DOMINOES — IVORY TILES, PIPS & FELT CHAIN
+   ========================================================================== */
+.dom-seat-backs {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding-top: 3px;
+}
+
+.dom-mini-back {
+  width: 11px;
+  height: 20px;
+  border-radius: 3px;
+  background: linear-gradient(160deg, #f3e6ca 0%, #cdb890 100%);
+  border: 1px solid #8a6d3b;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+}
+
+.dom-felt-board {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(8, 28, 18, 0.44);
+  border: 1px solid rgba(226, 189, 108, 0.32);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.08), 0 8px 22px rgba(0, 0, 0, 0.25);
+  color: #f6ead4;
+}
+
+.dom-ends-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dom-end-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(212, 158, 58, 0.2);
+  border: 1px solid rgba(242, 201, 107, 0.48);
+  font-size: 12px;
+  color: #fff2d4;
+}
+
+.dom-chain-tray {
+  width: 100%;
+  min-height: 92px;
+  max-height: 220px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 10px 8px;
+  border-radius: 12px;
+  background: rgba(4, 18, 11, 0.38);
+  border: 1px dashed rgba(236, 204, 128, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dom-empty-felt {
+  font-size: 13px;
+  color: rgba(244, 229, 200, 0.72);
+  text-align: center;
+}
+
+.dom-chain-flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.dom-drop-btn {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1.5px solid #f2c96b;
+  background: rgba(212, 158, 58, 0.32);
+  color: #fff8e2;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  animation: pulseGold 1.4s ease-in-out infinite;
+}
+
+@keyframes pulseGold {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(242, 201, 107, 0.5); }
+  50% { box-shadow: 0 0 0 5px rgba(242, 201, 107, 0); }
+}
+
+.dom-choice-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(212, 158, 58, 0.16);
+  border: 1px solid rgba(242, 201, 107, 0.45);
+  font-size: 12.5px;
+  color: #fff3d6;
+}
+
+.dom-choice-bar.is-stuck {
+  background: rgba(188, 52, 46, 0.24);
+  border-color: rgba(236, 118, 112, 0.55);
+}
+
+.dom-hand-tray {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dom-hand-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+/* Tactile Antique-Ivory 3D Domino Tile */
+.dom-tile {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px;
+  border-radius: 9px;
+  background: linear-gradient(155deg, #fffaf0 0%, #f1e3c6 62%, #dec9a0 100%);
+  border: 2px solid #9f7c43;
+  box-shadow:
+    0 4px 0 #7a5c2d,
+    0 7px 14px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  cursor: default;
+  transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease, opacity 140ms ease;
+  flex-shrink: 0;
+}
+
+.dom-tile.is-vertical {
+  flex-direction: column;
+  width: 48px;
+  height: 92px;
+  gap: 3px;
+}
+
+.dom-tile.is-horizontal {
+  flex-direction: row;
+  width: 92px;
+  height: 48px;
+  gap: 3px;
+}
+
+.dom-tile.is-mini.is-horizontal {
+  width: 66px;
+  height: 34px;
+  padding: 3px;
+  border-radius: 7px;
+  box-shadow: 0 2px 0 #7a5c2d, 0 4px 8px rgba(0, 0, 0, 0.4);
+}
+
+.dom-tile.is-mini.is-vertical {
+  width: 34px;
+  height: 66px;
+  padding: 3px;
+  border-radius: 7px;
+  box-shadow: 0 2px 0 #7a5c2d, 0 4px 8px rgba(0, 0, 0, 0.4);
+}
+
+.dom-tile.is-playable {
+  cursor: pointer;
+  border-color: #eab94c;
+  box-shadow:
+    0 0 0 2px rgba(242, 201, 107, 0.45),
+    0 4px 0 #8a6422,
+    0 8px 16px rgba(0, 0, 0, 0.42);
+}
+
+.dom-tile.is-playable:hover {
+  transform: translateY(-5px);
+  border-color: #ffe08a;
+}
+
+.dom-tile.is-selected {
+  transform: translateY(-8px);
+  border-color: #ffe08a;
+  box-shadow:
+    0 0 0 3px rgba(255, 224, 138, 0.78),
+    0 6px 0 #8a6422,
+    0 12px 22px rgba(0, 0, 0, 0.52);
+}
+
+.dom-tile.is-dimmed {
+  opacity: 0.46;
+  filter: saturate(0.75);
+}
+
+.dom-tile.is-latest {
+  border-color: #ffe08a;
+  box-shadow: 0 0 0 2px rgba(242, 201, 107, 0.75), 0 3px 10px rgba(0, 0, 0, 0.45);
+}
+
+.dom-divider {
+  background: linear-gradient(90deg, #b88c42, #7a5720, #b88c42);
+  border-radius: 99px;
+  flex-shrink: 0;
+}
+
+.dom-tile.is-vertical .dom-divider {
+  width: 78%;
+  height: 2px;
+}
+
+.dom-tile.is-horizontal .dom-divider {
+  width: 2px;
+  height: 78%;
+}
+
+.dom-half {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  width: 34px;
+  height: 34px;
+  padding: 2px;
+  place-items: center;
+}
+
+.dom-tile.is-mini .dom-half {
+  width: 24px;
+  height: 24px;
+  padding: 1px;
+}
+
+.dom-pip-slot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.dom-tile.is-mini .dom-pip-slot {
+  width: 4.5px;
+  height: 4.5px;
+}
+
+.dom-pip-slot.has-pip {
+  background: #231912;
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.55);
+}
+
+/* Classic Café Color-Coded Pips for Instant Glanceability */
+.dom-half.is-pip-1 .dom-pip-slot.has-pip { background: #1e4d7a; }
+.dom-half.is-pip-2 .dom-pip-slot.has-pip { background: #216b43; }
+.dom-half.is-pip-3 .dom-pip-slot.has-pip { background: #a82b2b; }
+.dom-half.is-pip-4 .dom-pip-slot.has-pip { background: #6b3b8c; }
+.dom-half.is-pip-5 .dom-pip-slot.has-pip { background: #b86614; }
+.dom-half.is-pip-6 .dom-pip-slot.has-pip { background: #1c1510; }
+
+@media (max-width: 560px) {
+  .dom-tile.is-vertical {
+    width: 42px;
+    height: 80px;
+  }
+
+  .dom-half {
+    width: 28px;
+    height: 28px;
+  }
+
+  .dom-pip-slot {
+    width: 5.5px;
+    height: 5.5px;
+  }
+}
+
+/* ==========================================================================
+   DOMINOES FULL-TABLE 2D AUTOMATIC SERPENTINE SNAKE BOARD
+   ========================================================================== */
+.poker-table-arena.is-dom-table {
+  min-height: 520px;
+  padding: 56px 94px 60px;
+}
+
+.poker-table-arena.is-dom-table .poker-table-center {
+  max-width: none;
+  width: 100%;
+  height: 100%;
+}
+
+.dom-felt-board.is-full-felt {
+  width: 100%;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 6px 10px;
+  gap: 8px;
+}
+
+.dom-snake-canvas {
+  position: relative;
+  width: 100%;
+  height: 340px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  --dom-u: 28px;
+}
+
+.dom-snake-stage {
+  position: relative;
+  width: 0;
+  height: 0;
+}
+
+.dom-snake-node {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Unit-Driven Precision Sizing for Tiles on the 2D Green Felt Snake */
+.dom-snake-node .dom-tile {
+  padding: calc(var(--dom-u) * 0.08);
+  border-width: 1.5px;
+  border-radius: calc(var(--dom-u) * 0.22);
+  gap: 0;
+  box-shadow:
+    0 2.5px 0 #7a5c2d,
+    0 4px 10px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.dom-snake-node .dom-tile.is-horizontal {
+  width: calc(var(--dom-u) * 2);
+  height: var(--dom-u);
+}
+
+.dom-snake-node .dom-tile.is-vertical {
+  width: var(--dom-u);
+  height: calc(var(--dom-u) * 2);
+}
+
+.dom-snake-node .dom-half {
+  width: calc(var(--dom-u) * 0.84);
+  height: calc(var(--dom-u) * 0.84);
+  padding: calc(var(--dom-u) * 0.04);
+}
+
+.dom-snake-node .dom-pip-slot {
+  width: calc(var(--dom-u) * 0.21);
+  height: calc(var(--dom-u) * 0.21);
+}
+
+.dom-snake-node .dom-tile.is-horizontal .dom-divider {
+  width: 1.5px;
+  height: 76%;
+}
+
+.dom-snake-node .dom-tile.is-vertical .dom-divider {
+  width: 76%;
+  height: 1.5px;
+}
+
+/* Glowing Drop Target Ghost Tiles Directly Attached to Open Snake Ends */
+.dom-snake-ghost {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 6;
+  min-width: calc(var(--dom-u) * 1.9);
+  height: calc(var(--dom-u) * 1.05);
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 2px dashed #ffe08a;
+  background: rgba(234, 185, 76, 0.34);
+  color: #fff9e6;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  box-shadow: 0 0 14px rgba(242, 201, 107, 0.55);
+  animation: pulseGold 1.2s ease-in-out infinite;
+  transition: background 140ms ease;
+}
+
+.dom-snake-ghost:hover {
+  background: rgba(234, 185, 76, 0.62);
+}
+
+/* Hand Rack Dual-End Indicator Badge & Instant Picker */
+.dom-hand-slot {
+  position: relative;
+  display: inline-flex;
+}
+
+.dom-both-badge {
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  z-index: 4;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #f2c96b 0%, #c9922b 100%);
+  border: 1px solid #fff3cf;
+  color: #261607;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: -0.5px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.dom-choice-bar.is-hand-picker {
+  background: linear-gradient(135deg, rgba(212, 158, 58, 0.24), rgba(37, 114, 73, 0.28));
+  border: 1.5px solid #f2c96b;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+}
+
+@media (max-width: 780px) {
+  .poker-table-arena.is-dom-table {
+    min-height: 0;
+    padding: 12px 10px 14px;
+  }
+
+  .dom-snake-canvas {
+    height: 260px;
+  }
+}
